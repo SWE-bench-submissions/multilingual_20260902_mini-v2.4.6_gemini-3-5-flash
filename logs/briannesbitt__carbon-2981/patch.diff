@@ -1,0 +1,80 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Carbon/CarbonInterval.php b/src/Carbon/CarbonInterval.php
+index bbff99fc..91a9d6b3 100644
+--- a/src/Carbon/CarbonInterval.php
++++ b/src/Carbon/CarbonInterval.php
+@@ -776,6 +776,17 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+         return $this;
+     }
+ 
++    protected function updateEndDate(): void
++    {
++        if ($this->startDate) {
++            try {
++                $this->endDate = $this->startDate->avoidMutation()->add($this);
++            } catch (\Throwable $e) {
++                $this->endDate = null;
++            }
++        }
++    }
++
+     /**
+      * Get a copy of the instance.
+      *
+@@ -1408,6 +1419,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+             }
+         }
+ 
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 
+@@ -1436,6 +1449,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+     {
+         $this->dayz = ($weeks * static::getDaysPerWeek()) + $days;
+ 
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 
+@@ -2131,6 +2146,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+     {
+         $this->invert = (\func_num_args() === 0 ? !$this->invert : $inverted) ? 1 : 0;
+ 
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 
+@@ -2190,6 +2207,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+ 
+         $this->solveNegativeInterval();
+ 
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 
+@@ -2313,6 +2332,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+         $this->seconds = (int) round($this->seconds * $factor);
+         $this->microseconds = (int) round($this->microseconds * $factor);
+ 
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 
+@@ -2350,6 +2371,11 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+             $this->invert = $interval->invert;
+         }
+ 
++        $this->startDate = $interval->startDate;
++        $this->endDate = $interval->endDate;
++
++        $this->updateEndDate();
++
+         return $this;
+     }
+ 

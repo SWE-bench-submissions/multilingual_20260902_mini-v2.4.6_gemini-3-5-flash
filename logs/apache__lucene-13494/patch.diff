@@ -1,0 +1,43 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lucene/facet/src/java/org/apache/lucene/facet/StringValueFacetCounts.java b/lucene/facet/src/java/org/apache/lucene/facet/StringValueFacetCounts.java
+index 67ce953067..70d3cd00e2 100644
+--- a/lucene/facet/src/java/org/apache/lucene/facet/StringValueFacetCounts.java
++++ b/lucene/facet/src/java/org/apache/lucene/facet/StringValueFacetCounts.java
+@@ -146,6 +146,15 @@ public class StringValueFacetCounts extends Facets {
+   public FacetResult getAllChildren(String dim, String... path) throws IOException {
+     validateDimAndPathForGetChildren(dim, path);
+ 
++    if (denseCounts == null && sparseCounts == null) {
++      return new FacetResult(
++          field,
++          new String[0],
++          totalDocCount,
++          new LabelAndValue[0],
++          0);
++    }
++
+     List<LabelAndValue> labelValues = new ArrayList<>();
+ 
+     if (sparseCounts != null) {
+@@ -177,6 +186,10 @@ public class StringValueFacetCounts extends Facets {
+     validateTopN(topN);
+     validateDimAndPathForGetChildren(dim, path);
+ 
++    if (denseCounts == null && sparseCounts == null) {
++      return new FacetResult(field, new String[0], totalDocCount, new LabelAndValue[0], 0);
++    }
++
+     topN = Math.min(topN, cardinality);
+     TopOrdAndIntQueue q = null;
+     TopOrdAndIntQueue.OrdAndInt reuse = null;
+@@ -256,6 +269,10 @@ public class StringValueFacetCounts extends Facets {
+       return -1;
+     }
+ 
++    if (denseCounts == null && sparseCounts == null) {
++      return 0;
++    }
++
+     return sparseCounts != null ? sparseCounts.get(ord) : denseCounts[ord];
+   }
+ 

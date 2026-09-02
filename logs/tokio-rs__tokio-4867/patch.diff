@@ -1,0 +1,28 @@
+diff --git a/tokio/src/sync/broadcast.rs b/tokio/src/sync/broadcast.rs
+index 69ede8f8..cd9eebad 100644
+--- a/tokio/src/sync/broadcast.rs
++++ b/tokio/src/sync/broadcast.rs
+@@ -789,6 +789,11 @@ impl<T> Receiver<T> {
+             // The receiver has read all current values in the channel and there
+             // is no waiter to register
+             if waiter.is_none() && next_pos == self.next {
++                drop(slot);
++                let tail = self.shared.tail.lock();
++                if tail.closed && self.next == tail.pos {
++                    return Err(TryRecvError::Closed);
++                }
+                 return Err(TryRecvError::Empty);
+             }
+ 
+@@ -813,6 +818,10 @@ impl<T> Receiver<T> {
+                 let next_pos = slot.pos.wrapping_add(self.shared.buffer.len() as u64);
+ 
+                 if next_pos == self.next {
++                    if tail.closed {
++                        return Err(TryRecvError::Closed);
++                    }
++
+                     // Store the waker
+                     if let Some((waiter, waker)) = waiter {
+                         // Safety: called while locked.
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

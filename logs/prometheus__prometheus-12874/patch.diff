@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/tsdb/head_append.go b/tsdb/head_append.go
+index 901694375..0dd129ef6 100644
+--- a/tsdb/head_append.go
++++ b/tsdb/head_append.go
+@@ -1282,6 +1282,8 @@ func (s *memSeries) appendPreprocessor(t int64, e chunkenc.Encoding, o chunkOpts
+ 		// There is no head chunk in this series yet, create the first chunk for the sample.
+ 		c = s.cutNewHeadChunk(t, e, o.chunkRange)
+ 		chunkCreated = true
++	} else if c.maxTime >= t {
++		return c, false, false
+ 	} else if len(c.chunk.Bytes()) > maxBytesPerXORChunk {
+ 		c = s.cutNewHeadChunk(t, e, o.chunkRange)
+ 		chunkCreated = true

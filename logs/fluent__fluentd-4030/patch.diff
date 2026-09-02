@@ -1,0 +1,175 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fluent/plugin/out_forward.rb b/lib/fluent/plugin/out_forward.rb
+index a6209b09..15da3693 100644
+--- a/lib/fluent/plugin/out_forward.rb
++++ b/lib/fluent/plugin/out_forward.rb
+@@ -515,16 +515,16 @@ module Fluent::Plugin
+ 
+     def ack_check(select_interval)
+       @ack_handler.collect_response(select_interval) do |chunk_id, node, sock, result|
+-        @connection_manager.close(sock)
++        @connection_manager.close(sock) if sock
+ 
+         case result
+         when AckHandler::Result::SUCCESS
+-          commit_write(chunk_id)
++          commit_write(chunk_id) if chunk_id
+         when AckHandler::Result::FAILED
+-          node.disable!
+-          rollback_write(chunk_id, update_retry: false)
++          node.disable! if node
++          rollback_write(chunk_id, update_retry: false) if chunk_id
+         when AckHandler::Result::CHUNKID_UNMATCHED
+-          rollback_write(chunk_id, update_retry: false)
++          rollback_write(chunk_id, update_retry: false) if chunk_id
+         else
+           log.warn("BUG: invalid status #{result} #{chunk_id}")
+ 
+diff --git a/lib/fluent/plugin/out_forward/ack_handler.rb b/lib/fluent/plugin/out_forward/ack_handler.rb
+index 362117b9..b04d6db9 100644
+--- a/lib/fluent/plugin/out_forward/ack_handler.rb
++++ b/lib/fluent/plugin/out_forward/ack_handler.rb
+@@ -30,6 +30,7 @@ module Fluent::Plugin
+ 
+       def initialize(timeout:, log:, read_length:)
+         @mutex = Mutex.new
++        @collect_mutex = Mutex.new
+         @ack_waitings = []
+         @timeout = timeout
+         @log = log
+@@ -38,44 +39,48 @@ module Fluent::Plugin
+       end
+ 
+       def collect_response(select_interval)
+-        now = Fluent::Clock.now
+-        sockets = []
+-        results = []
+-        begin
+-          new_list = []
+-          @mutex.synchronize do
+-            @ack_waitings.each do |info|
+-              if info.expired?(now)
+-                # There are 2 types of cases when no response has been received from socket:
+-                # (1) the node does not support sending responses
+-                # (2) the node does support sending response but responses have not arrived for some reasons.
+-                @log.warn 'no response from node. regard it as unavailable.', host: info.node.host, port: info.node.port
+-                results << [info, Result::FAILED]
+-              else
+-                sockets << info.sock
+-                new_list << info
++        @collect_mutex.synchronize do
++          now = Fluent::Clock.now
++          sockets = []
++          results = []
++          begin
++            new_list = []
++            @mutex.synchronize do
++              @ack_waitings.each do |info|
++                if info.expired?(now)
++                  # There are 2 types of cases when no response has been received from socket:
++                  # (1) the node does not support sending responses
++                  # (2) the node does support sending response but responses have not arrived for some reasons.
++                  @log.warn 'no response from node. regard it as unavailable.', host: info.node.host, port: info.node.port
++                  results << [info, Result::FAILED]
++                else
++                  sockets << info.sock
++                  new_list << info
++                end
+               end
++              @ack_waitings = new_list
+             end
+-            @ack_waitings = new_list
+-          end
+ 
+-          readable_sockets, _, _ = IO.select(sockets, nil, nil, select_interval)
+-          if readable_sockets
+-            readable_sockets.each do |sock|
+-              results << read_ack_from_sock(sock)
++            readable_sockets, _, _ = IO.select(sockets, nil, nil, select_interval)
++            if readable_sockets
++              readable_sockets.each do |sock|
++                results << read_ack_from_sock(sock)
++              end
+             end
+-          end
+ 
+-          results.each do |info, ret|
+-            if info.nil?
+-              yield nil, nil, nil, ret
+-            else
+-              yield info.chunk_id, info.node, info.sock, ret
++            results.each do |info, ret|
++              if info.nil?
++                yield nil, nil, nil, ret
++              else
++                yield info.chunk_id, info.node, info.sock, ret
++              end
+             end
++          rescue IOError => e
++            @log.trace 'IOError while receiving ack', error: e
++          rescue => e
++            @log.error 'unexpected error while receiving ack', error: e
++            @log.error_backtrace
+           end
+-        rescue => e
+-          @log.error 'unexpected error while receiving ack', error: e
+-          @log.error_backtrace
+         end
+       end
+ 
+@@ -107,7 +112,7 @@ module Fluent::Plugin
+       def read_ack_from_sock(sock)
+         begin
+           raw_data = sock.instance_of?(Fluent::PluginHelper::Socket::WrappedSocket::TLS) ? sock.readpartial(@read_length) : sock.recv(@read_length)
+-        rescue Errno::ECONNRESET, EOFError # ECONNRESET for #recv, #EOFError for #readpartial
++        rescue Errno::ECONNRESET, EOFError, IOError # ECONNRESET for #recv, #EOFError for #readpartial, #IOError for closed stream
+           raw_data = ''
+         end
+ 
+@@ -116,29 +121,36 @@ module Fluent::Plugin
+         # When connection is closed by remote host, socket is ready to read and #recv returns an empty string that means EOF.
+         # If this happens we assume the data wasn't delivered and retry it.
+         if raw_data.empty?
+-          @log.warn 'destination node closed the connection. regard it as unavailable.', host: info.node.host, port: info.node.port
++          if info
++            @log.warn 'destination node closed the connection. regard it as unavailable.', host: info.node.host, port: info.node.port
++          end
+           # info.node.disable!
+           return info, Result::FAILED
+         else
+           @unpacker.feed(raw_data)
+           res = @unpacker.read
+-          @log.trace 'getting response from destination', host: info.node.host, port: info.node.port, chunk_id: dump_unique_id_hex(info.chunk_id), response: res
+-          if res['ack'] != info.chunk_id_base64
+-            # Some errors may have occurred when ack and chunk id is different, so send the chunk again.
+-            @log.warn 'ack in response and chunk id in sent data are different', chunk_id: dump_unique_id_hex(info.chunk_id), ack: res['ack']
+-            return info, Result::CHUNKID_UNMATCHED
+-          else
+-            @log.trace 'got a correct ack response', chunk_id: dump_unique_id_hex(info.chunk_id)
++          if info
++            @log.trace 'getting response from destination', host: info.node.host, port: info.node.port, chunk_id: dump_unique_id_hex(info.chunk_id), response: res
++            if res['ack'] != info.chunk_id_base64
++              # Some errors may have occurred when ack and chunk id is different, so send the chunk again.
++              @log.warn 'ack in response and chunk id in sent data are different', chunk_id: dump_unique_id_hex(info.chunk_id), ack: res['ack']
++              return info, Result::CHUNKID_UNMATCHED
++            else
++              @log.trace 'got a correct ack response', chunk_id: dump_unique_id_hex(info.chunk_id)
++            end
+           end
+ 
+           return info, Result::SUCCESS
+         end
++      rescue IOError => e
++        @log.trace 'IOError while receiving ack message', error: e
++        [info, Result::FAILED]
+       rescue => e
+         @log.error 'unexpected error while receiving ack message', error: e
+         @log.error_backtrace
+-        [nil, Result::FAILED]
++        [info, Result::FAILED]
+       ensure
+-        delete(info)
++        delete(info) if info
+       end
+ 
+       def dump_unique_id_hex(unique_id)

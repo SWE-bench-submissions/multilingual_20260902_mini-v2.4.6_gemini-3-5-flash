@@ -1,0 +1,16 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/diff/index.js b/src/diff/index.js
+index a76c1f62..d4fc945d 100644
+--- a/src/diff/index.js
++++ b/src/diff/index.js
+@@ -264,6 +264,10 @@ export function diff(
+ 			}
+ 		} catch (e) {
+ 			newVNode._original = null;
++			if (oldVNode && !(e && e.then)) {
++				newVNode._dom = oldVNode._dom;
++				newVNode._children = oldVNode._children;
++			}
+ 			// if hydrating or creating initial tree, bailout preserves DOM:
+ 			if (isHydrating || excessDomChildren != null) {
+ 				newVNode._dom = oldDom;

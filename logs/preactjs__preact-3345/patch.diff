@@ -1,0 +1,77 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/hooks/src/index.js b/hooks/src/index.js
+index a28c1add..2c24eb8c 100644
+--- a/hooks/src/index.js
++++ b/hooks/src/index.js
+@@ -34,7 +34,7 @@ options._render = vnode => {
+ 
+ 	const hooks = currentComponent.__hooks;
+ 	if (hooks) {
+-		hooks._pendingEffects.forEach(invokeCleanup);
++		invokeCleanups(hooks._pendingEffects);
+ 		hooks._pendingEffects.forEach(invokeEffect);
+ 		hooks._pendingEffects = [];
+ 	}
+@@ -53,7 +53,7 @@ options.diffed = vnode => {
+ options._commit = (vnode, commitQueue) => {
+ 	commitQueue.some(component => {
+ 		try {
+-			component._renderCallbacks.forEach(invokeCleanup);
++			invokeCleanups(component._renderCallbacks);
+ 			component._renderCallbacks = component._renderCallbacks.filter(cb =>
+ 				cb._value ? invokeEffect(cb) : true
+ 			);
+@@ -75,7 +75,7 @@ options.unmount = vnode => {
+ 	const c = vnode._component;
+ 	if (c && c.__hooks) {
+ 		try {
+-			c.__hooks._list.forEach(invokeCleanup);
++			invokeCleanups(c.__hooks._list);
+ 		} catch (e) {
+ 			options._catchError(e, c._vnode);
+ 		}
+@@ -287,7 +287,7 @@ function flushAfterPaintEffects() {
+ 	afterPaintEffects.forEach(component => {
+ 		if (component._parentDom) {
+ 			try {
+-				component.__hooks._pendingEffects.forEach(invokeCleanup);
++				invokeCleanups(component.__hooks._pendingEffects);
+ 				component.__hooks._pendingEffects.forEach(invokeEffect);
+ 				component.__hooks._pendingEffects = [];
+ 			} catch (e) {
+@@ -346,8 +346,34 @@ function invokeCleanup(hook) {
+ 	// A hook cleanup can introduce a call to render which creates a new root, this will call options.vnode
+ 	// and move the currentComponent away.
+ 	const comp = currentComponent;
+-	if (typeof hook._cleanup == 'function') hook._cleanup();
++	if (typeof hook._cleanup == 'function') {
++		try {
++			hook._cleanup();
++		} finally {
++			hook._cleanup = undefined;
++			currentComponent = comp;
++		}
++	}
++	currentComponent = comp;
++}
++
++/**
++ * @param {import('./internal').EffectHookState[]} list
++ */
++function invokeCleanups(list) {
++	const comp = currentComponent;
++	let firstError;
++	if (list) {
++		list.forEach(hook => {
++			try {
++				invokeCleanup(hook);
++			} catch (e) {
++				if (!firstError) firstError = e;
++			}
++		});
++	}
+ 	currentComponent = comp;
++	if (firstError) throw firstError;
+ }
+ 
+ /**

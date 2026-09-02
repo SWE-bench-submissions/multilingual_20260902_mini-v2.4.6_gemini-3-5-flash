@@ -1,0 +1,30 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php b/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
+index 9ac7893dd..711595793 100644
+--- a/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
++++ b/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
+@@ -69,7 +69,6 @@ class FunctionPrefix
+         . '|acot'
+         . '|acoth'
+         . '|arabic'
+-        . '|averageifs'
+         . '|binom[.]dist[.]range'
+         . '|bitand'
+         . '|bitlshift'
+@@ -119,7 +118,7 @@ class FunctionPrefix
+         . '|webservice'
+         . '|xor'
+         // functions added with Excel 2016
+-        . '|forecast[.]et2'
++        . '|forecast[.]ets'
+         . '|forecast[.]ets[.]confint'
+         . '|forecast[.]ets[.]seasonality'
+         . '|forecast[.]ets[.]stat'
+@@ -130,7 +129,6 @@ class FunctionPrefix
+         . '|ifs'
+         . '|maxifs'
+         . '|minifs'
+-        . '|sumifs'
+         . '|textjoin'
+         // functions added with Excel 365
+         . '|anchorarray'

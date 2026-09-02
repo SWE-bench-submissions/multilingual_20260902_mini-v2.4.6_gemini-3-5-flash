@@ -1,0 +1,58 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Carbon/CarbonInterval.php b/src/Carbon/CarbonInterval.php
+index e3ee01d1..175e1266 100644
+--- a/src/Carbon/CarbonInterval.php
++++ b/src/Carbon/CarbonInterval.php
+@@ -2735,6 +2735,52 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+                 ->diffAsCarbonInterval($base)
+         );
+ 
++        $units = ['microseconds', 'milliseconds', 'seconds', 'minutes', 'hours', 'dayz', 'weeks', 'months', 'years'];
++        $factors = self::getFlipCascadeFactors();
++        $configuredUnits = [];
++        foreach ($factors as $source => [$target, $factor]) {
++            $configuredUnits[$source] = true;
++            $configuredUnits[$target] = true;
++        }
++
++        $maxConfiguredUnit = null;
++        for ($i = \count($units) - 1; $i >= 0; $i--) {
++            if (isset($configuredUnits[$units[$i]])) {
++                $maxConfiguredUnit = $units[$i];
++                break;
++            }
++        }
++
++        if ($maxConfiguredUnit) {
++            $maxIndex = array_search($maxConfiguredUnit, $units);
++
++            if ($maxIndex < 8 && $this->years !== 0) {
++                $this->months += $this->years * (static::getFactor('months', 'years') ?: Carbon::MONTHS_PER_YEAR);
++                $this->years = 0;
++            }
++            if ($maxIndex < 7 && $this->months !== 0) {
++                $weeks = $this->months * (static::getFactor('weeks', 'months') ?: Carbon::WEEKS_PER_MONTH);
++                $this->months = 0;
++                $this->dayz += $weeks * (static::getFactor('dayz', 'weeks') ?: Carbon::DAYS_PER_WEEK);
++            }
++            if ($maxIndex < 5 && $this->dayz !== 0) {
++                $this->hours += $this->dayz * (static::getFactor('hours', 'dayz') ?: Carbon::HOURS_PER_DAY);
++                $this->dayz = 0;
++            }
++            if ($maxIndex < 4 && $this->hours !== 0) {
++                $this->minutes += $this->hours * (static::getFactor('minutes', 'hours') ?: Carbon::MINUTES_PER_HOUR);
++                $this->hours = 0;
++            }
++            if ($maxIndex < 3 && $this->minutes !== 0) {
++                $this->seconds += $this->minutes * (static::getFactor('seconds', 'minutes') ?: Carbon::SECONDS_PER_MINUTE);
++                $this->minutes = 0;
++            }
++            if ($maxIndex < 2 && $this->seconds !== 0) {
++                $this->microseconds += $this->seconds * (static::getFactor('microseconds', 'seconds') ?: Carbon::MICROSECONDS_PER_SECOND);
++                $this->seconds = 0;
++            }
++        }
++
+         return $this->invert($inverted);
+     }
+ 

@@ -1,0 +1,42 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/syntax_mapping.rs b/src/syntax_mapping.rs
+index 93b1dc8..1a3f825 100644
+--- a/src/syntax_mapping.rs
++++ b/src/syntax_mapping.rs
+@@ -211,7 +211,7 @@ impl<'a> SyntaxMapping<'a> {
+ 
+     pub fn insert(&mut self, from: &str, to: MappingTarget<'a>) -> Result<()> {
+         let glob = GlobBuilder::new(from)
+-            .case_insensitive(false)
++            .case_insensitive(cfg!(any(target_os = "windows", target_os = "macos")))
+             .literal_separator(true)
+             .build()?;
+         self.mappings.push((glob.compile_matcher(), to));
+@@ -321,4 +321,27 @@ mod tests {
+             )
+         }
+     }
++
++    #[test]
++    fn case_insensitivity() {
++        let mut map = SyntaxMapping::empty();
++        map.insert("*.config", MappingTarget::MapTo("XML")).unwrap();
++
++        assert_eq!(
++            map.get_syntax_for("NuGet.config"),
++            Some(MappingTarget::MapTo("XML"))
++        );
++
++        if cfg!(any(target_os = "windows", target_os = "macos")) {
++            assert_eq!(
++                map.get_syntax_for("NuGet.Config"),
++                Some(MappingTarget::MapTo("XML"))
++            );
++        } else {
++            assert_eq!(
++                map.get_syntax_for("NuGet.Config"),
++                None
++            );
++        }
++    }
+ }

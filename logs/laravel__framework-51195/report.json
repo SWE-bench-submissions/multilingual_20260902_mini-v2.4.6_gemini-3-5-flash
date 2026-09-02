@@ -1,0 +1,36 @@
+{
+    "laravel__framework-51195": {
+        "patch_is_None": false,
+        "patch_exists": true,
+        "patch_successfully_applied": true,
+        "resolved": true,
+        "infra_failure": false,
+        "tests_status": {
+            "FAIL_TO_PASS": {
+                "success": [
+                    "Blade Verbatim > Newlines are inserted correctly after echo"
+                ],
+                "failure": []
+            },
+            "PASS_TO_PASS": {
+                "success": [
+                    "Blade Verbatim > Verbatim blocks are compiled",
+                    "Blade Verbatim > Verbatim blocks with multiple lines are compiled",
+                    "Blade Verbatim > Multiple verbatim blocks are compiled",
+                    "Blade Verbatim > Raw blocks are rendered in the right order",
+                    "Blade Verbatim > Multiline templates with raw blocks are rendered in the right order",
+                    "Blade Verbatim > Raw blocks dont get mixed up when some are removed by blade comments"
+                ],
+                "failure": []
+            },
+            "FAIL_TO_FAIL": {
+                "success": [],
+                "failure": []
+            },
+            "PASS_TO_FAIL": {
+                "success": [],
+                "failure": []
+            }
+        }
+    }
+}

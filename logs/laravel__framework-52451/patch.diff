@@ -1,0 +1,41 @@
+diff --git a/src/Illuminate/Validation/Concerns/FormatsMessages.php b/src/Illuminate/Validation/Concerns/FormatsMessages.php
+index 7f810d751b..fcef7e0bfc 100644
+--- a/src/Illuminate/Validation/Concerns/FormatsMessages.php
++++ b/src/Illuminate/Validation/Concerns/FormatsMessages.php
+@@ -113,11 +113,13 @@ protected function getFromLocalArray($attribute, $lowerRule, $source = null)
+                     if (preg_match('#^'.$pattern.'\z#u', $key) === 1) {
+                         $message = $source[$sourceKey];
+ 
+-                        if (is_array($message) && isset($message[$lowerRule])) {
+-                            return $message[$lowerRule];
++                        if ($key === $attribute && is_array($message)) {
++                            if (isset($message[$lowerRule])) {
++                                return $message[$lowerRule];
++                            }
++                        } else {
++                            return $message;
+                         }
+-
+-                        return $message;
+                     }
+ 
+                     continue;
+@@ -126,11 +128,13 @@ protected function getFromLocalArray($attribute, $lowerRule, $source = null)
+                 if (Str::is($sourceKey, $key)) {
+                     $message = $source[$sourceKey];
+ 
+-                    if ($sourceKey === $attribute && is_array($message) && isset($message[$lowerRule])) {
+-                        return $message[$lowerRule];
++                    if ($key === $attribute && is_array($message)) {
++                        if (isset($message[$lowerRule])) {
++                            return $message[$lowerRule];
++                        }
++                    } else {
++                        return $message;
+                     }
+-
+-                    return $message;
+                 }
+             }
+         }
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

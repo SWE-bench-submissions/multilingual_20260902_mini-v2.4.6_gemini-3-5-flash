@@ -1,0 +1,36 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/fastlane_core/lib/fastlane_core/print_table.rb b/fastlane_core/lib/fastlane_core/print_table.rb
+index 622350d20..0fded10c2 100644
+--- a/fastlane_core/lib/fastlane_core/print_table.rb
++++ b/fastlane_core/lib/fastlane_core/print_table.rb
+@@ -67,7 +67,7 @@ module FastlaneCore
+         return column if column.nil? # we want to keep the nil and not convert it to a string
+         return column if transform.nil?
+ 
+-        value = column.to_s.dup
++        value = column.to_s.scrub
+ 
+         if transform == :truncate_middle
+           return value.middle_truncate(max_value_length)
+@@ -87,7 +87,20 @@ module FastlaneCore
+       end
+ 
+       def transform_output(rows, transform: :newline)
+-        return rows unless should_transform?
++        unless should_transform?
++          return rows.map do |row|
++            row.map do |column|
++              if column.kind_of?(String)
++                column.scrub
++              elsif column.nil?
++                nil
++              else
++                str_val = column.to_s
++                str_val.valid_encoding? ? column : str_val.scrub
++              end
++            end
++          end
++        end
+ 
+         require 'fastlane_core/string_filters'
+         require 'tty-screen'

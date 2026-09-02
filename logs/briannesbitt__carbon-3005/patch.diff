@@ -1,0 +1,140 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Carbon/CarbonInterval.php b/src/Carbon/CarbonInterval.php
+index d6373e24..48fdf390 100644
+--- a/src/Carbon/CarbonInterval.php
++++ b/src/Carbon/CarbonInterval.php
+@@ -1065,7 +1065,7 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+ 
+                 default:
+                     throw new InvalidIntervalException(
+-                        sprintf('Invalid part %s in definition %s', $part, $intervalDefinition),
++                        \sprintf('Invalid part %s in definition %s', $part, $intervalDefinition),
+                     );
+             }
+         }
+@@ -2462,7 +2462,7 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+ 
+         $seconds = abs($interval->s);
+         if ($microseconds && $interval->f > 0) {
+-            $seconds = sprintf('%d.%06d', $seconds, abs($interval->f) * 1000000);
++            $seconds = \sprintf('%d.%06d', $seconds, abs($interval->f) * 1000000);
+         }
+ 
+         $time = array_filter([
+@@ -3297,4 +3297,116 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+             $this->rawInterval = null;
+         }
+     }
++
++    /**
++     * @return array
++     */
++    public function __serialize(): array
++    {
++        $parentKeys = ['y', 'm', 'd', 'h', 'i', 's', 'f', 'invert', 'days', 'from_string'];
++        $data = [];
++        $parentData = parent::__serialize();
++        foreach ($parentKeys as $key) {
++            if (\array_key_exists($key, $parentData)) {
++                $data[$key] = $parentData[$key];
++            }
++        }
++
++        $data = array_merge($data, [
++            'timezoneSetting' => $this->timezoneSetting,
++            'originalInput' => $this->originalInput,
++            'startDate' => $this->startDate,
++            'endDate' => $this->endDate,
++            'rawInterval' => $this->rawInterval,
++            'initialValues' => $this->initialValues,
++        ]);
++
++        foreach ([
++            'step',
++            'localMonthsOverflow',
++            'localYearsOverflow',
++            'localStrictModeEnabled',
++            'localHumanDiffOptions',
++            'localToStringFormat',
++            'localSerializer',
++            'localMacros',
++            'localGenericMacros',
++            'localFormatFunction',
++        ] as $property) {
++            $value = $this->$property ?? null;
++            if ($value !== null) {
++                try {
++                    serialize($value);
++                    $data[$property] = $value;
++                } catch (\Throwable $e) {
++                    // Ignore non-serializable property
++                }
++            }
++        }
++
++        if ($this->localTranslator ?? null) {
++            $data['dumpLocale'] = $this->locale ?? null;
++        }
++
++        return $data;
++    }
++
++    /**
++     * @param array $data
++     *
++     * @return void
++     */
++    public function __unserialize(array $data): void
++    {
++        $parentKeys = ['y', 'm', 'd', 'h', 'i', 's', 'f', 'invert', 'days', 'from_string'];
++        $parentData = [];
++        foreach ($parentKeys as $key) {
++            if (\array_key_exists($key, $data)) {
++                $parentData[$key] = $data[$key];
++            }
++        }
++        parent::__unserialize($parentData);
++
++        $cleanData = [];
++        foreach ($data as $key => $value) {
++            $cleanKey = preg_replace("/^.*\0/", '', (string) $key);
++            $cleanData[$cleanKey] = $value;
++        }
++
++        if (\array_key_exists('timezoneSetting', $cleanData)) {
++            $this->timezoneSetting = $cleanData['timezoneSetting'];
++        } elseif (\array_key_exists('tzName', $cleanData)) {
++            $this->timezoneSetting = $cleanData['tzName'];
++        }
++
++        foreach ([
++            'originalInput',
++            'startDate',
++            'endDate',
++            'rawInterval',
++            'initialValues',
++            'step',
++            'localMonthsOverflow',
++            'localYearsOverflow',
++            'localStrictModeEnabled',
++            'localHumanDiffOptions',
++            'localToStringFormat',
++            'localSerializer',
++            'localMacros',
++            'localGenericMacros',
++            'localFormatFunction',
++        ] as $property) {
++            if (\array_key_exists($property, $cleanData)) {
++                $this->$property = $cleanData[$property];
++            }
++        }
++
++        if (isset($cleanData['localTranslator'])) {
++            $this->localTranslator = $cleanData['localTranslator'];
++        }
++
++        if (isset($cleanData['dumpLocale'])) {
++            $this->locale($cleanData['dumpLocale']);
++        }
++    }
+ }

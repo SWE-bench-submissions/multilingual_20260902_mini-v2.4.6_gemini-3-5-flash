@@ -1,0 +1,30 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/hooks/src/index.js b/hooks/src/index.js
+index 4e1eded2..3563851c 100644
+--- a/hooks/src/index.js
++++ b/hooks/src/index.js
+@@ -41,12 +41,23 @@ options._render = vnode => {
+ 			hooks._pendingEffects = [];
+ 			currentComponent._renderCallbacks = [];
+ 			hooks._list.forEach(hookItem => {
+-				if (hookItem._args) hookItem._args = undefined;
++				if (hookItem._oldArgs) {
++					hookItem._args = hookItem._oldArgs;
++					hookItem._value = hookItem._oldValue;
++					hookItem._factory = hookItem._oldFactory;
++				} else if (hookItem._args) {
++					hookItem._args = undefined;
++				}
+ 			});
+ 		} else {
+ 			hooks._pendingEffects.forEach(invokeCleanup);
+ 			hooks._pendingEffects.forEach(invokeEffect);
+ 			hooks._pendingEffects = [];
++			hooks._list.forEach(hookItem => {
++				hookItem._oldArgs = hookItem._args;
++				hookItem._oldValue = hookItem._value;
++				hookItem._oldFactory = hookItem._factory;
++			});
+ 		}
+ 	}
+ 	previousComponent = currentComponent;

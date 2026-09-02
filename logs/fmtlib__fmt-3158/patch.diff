@@ -1,0 +1,42 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/include/fmt/core.h b/include/fmt/core.h
+index 5f44a974..f06047d7 100644
+--- a/include/fmt/core.h
++++ b/include/fmt/core.h
+@@ -1437,7 +1437,7 @@ template <typename Context> struct arg_mapper {
+   }
+   template <typename T,
+             FMT_ENABLE_IF(
+-                std::is_convertible<T, basic_string_view<char_type>>::value &&
++                std::is_convertible<const T&, basic_string_view<char_type>>::value &&
+                 !is_string<T>::value && !has_formatter<T, Context>::value &&
+                 !has_fallback_formatter<T, char_type>::value)>
+   FMT_CONSTEXPR FMT_INLINE auto map(const T& val)
+@@ -1446,8 +1446,8 @@ template <typename Context> struct arg_mapper {
+   }
+   template <typename T,
+             FMT_ENABLE_IF(
+-                std::is_convertible<T, std_string_view<char_type>>::value &&
+-                !std::is_convertible<T, basic_string_view<char_type>>::value &&
++                std::is_convertible<const T&, std_string_view<char_type>>::value &&
++                !std::is_convertible<const T&, basic_string_view<char_type>>::value &&
+                 !is_string<T>::value && !has_formatter<T, Context>::value &&
+                 !has_fallback_formatter<T, char_type>::value)>
+   FMT_CONSTEXPR FMT_INLINE auto map(const T& val)
+diff --git a/include/fmt/ranges.h b/include/fmt/ranges.h
+index 2105a668..381fb3db 100644
+--- a/include/fmt/ranges.h
++++ b/include/fmt/ranges.h
+@@ -569,6 +569,12 @@ struct range_default_formatter<
+       -> decltype(ctx.out()) {
+     return underlying_.format(range, ctx);
+   }
++
++  template <typename FormatContext>
++  auto format(range_type&& range, FormatContext& ctx) const
++      -> decltype(ctx.out()) {
++    return underlying_.format(std::move(range), ctx);
++  }
+ };
+ }  // namespace detail
+ 

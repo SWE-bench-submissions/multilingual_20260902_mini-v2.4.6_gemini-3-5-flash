@@ -1,0 +1,82 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/include/fmt/std.h b/include/fmt/std.h
+index 4799df1a..5dcef92c 100644
+--- a/include/fmt/std.h
++++ b/include/fmt/std.h
+@@ -82,17 +82,19 @@ FMT_BEGIN_NAMESPACE
+ namespace detail {
+ 
+ template <typename Char, typename PathChar> auto get_path_string(
+-  const std::filesystem::path& p, const std::basic_string<PathChar>& native) {
++  const std::filesystem::path& p, const std::basic_string<PathChar>& native,
++  bool generic = false) {
+   if constexpr (std::is_same_v<Char, char> && std::is_same_v<PathChar, wchar_t>)
+     return to_utf8<wchar_t>(native, to_utf8_error_policy::replace);
+   else
+-    return p.string<Char>();
++    return generic ? p.generic_string<Char>() : p.string<Char>();
+ }
+ 
+ template <typename Char, typename PathChar>
+ void write_escaped_path(basic_memory_buffer<Char>& quoted,
+                         const std::filesystem::path& p,
+-                        const std::basic_string<PathChar>& native) {
++                        const std::basic_string<PathChar>& native,
++                        bool generic = false) {
+   if constexpr (std::is_same_v<Char, char> && std::is_same_v<PathChar, wchar_t>) {
+     auto buf = basic_memory_buffer<wchar_t>();
+     write_escaped_string<wchar_t>(std::back_inserter(buf), native);
+@@ -102,7 +104,8 @@ void write_escaped_path(basic_memory_buffer<Char>& quoted,
+     write_escaped_string<std::filesystem::path::value_type>(
+         std::back_inserter(quoted), native);
+   } else {
+-    write_escaped_string<Char>(std::back_inserter(quoted), p.string<Char>());
++    write_escaped_string<Char>(std::back_inserter(quoted),
++                               generic ? p.generic_string<Char>() : p.string<Char>());
+   }
+ }
+ 
+@@ -114,6 +117,8 @@ template <typename Char> struct formatter<std::filesystem::path, Char> {
+   format_specs<Char> specs_;
+   detail::arg_ref<Char> width_ref_;
+   bool debug_ = false;
++  enum class path_type { native, generic };
++  path_type type_ = path_type::native;
+ 
+  public:
+   FMT_CONSTEXPR void set_debug_format(bool set = true) { debug_ = set; }
+@@ -130,6 +135,10 @@ template <typename Char> struct formatter<std::filesystem::path, Char> {
+       debug_ = true;
+       ++it;
+     }
++    if (it != end && (*it == 'g' || *it == 'n')) {
++      type_ = *it == 'g' ? path_type::generic : path_type::native;
++      ++it;
++    }
+     return it;
+   }
+ 
+@@ -138,12 +147,21 @@ template <typename Char> struct formatter<std::filesystem::path, Char> {
+     auto specs = specs_;
+     detail::handle_dynamic_spec<detail::width_checker>(specs.width, width_ref_,
+                                                        ctx);
++    bool is_generic = type_ == path_type::generic;
+     if (!debug_) {
+-      auto s = detail::get_path_string<Char>(p, p.native());
++      auto s = detail::get_path_string<Char>(
++          p,
++          is_generic ? p.generic_string<typename std::filesystem::path::value_type>()
++                     : p.native(),
++          is_generic);
+       return detail::write(ctx.out(), basic_string_view<Char>(s), specs);
+     }
+     auto quoted = basic_memory_buffer<Char>();
+-    detail::write_escaped_path(quoted, p, p.native());
++    detail::write_escaped_path(
++        quoted, p,
++        is_generic ? p.generic_string<typename std::filesystem::path::value_type>()
++                   : p.native(),
++        is_generic);
+     return detail::write(ctx.out(),
+                          basic_string_view<Char>(quoted.data(), quoted.size()),
+                          specs);

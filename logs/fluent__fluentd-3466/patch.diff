@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fluent/plugin/in_tail.rb b/lib/fluent/plugin/in_tail.rb
+index 2c0545c6..e380251f 100644
+--- a/lib/fluent/plugin/in_tail.rb
++++ b/lib/fluent/plugin/in_tail.rb
+@@ -831,7 +831,7 @@ module Fluent::Plugin
+               # new watcher, and old watcher will be closed by stop_watcher in refresh_watchers method
+               # don't want to swap state because we need latest read offset in pos file even after rotate_wait
+               if stat
+-                target_info = TargetInfo.new(@path, stat)
++                target_info = TargetInfo.new(@path, stat.ino)
+                 @update_watcher.call(target_info, @pe)
+               end
+             else

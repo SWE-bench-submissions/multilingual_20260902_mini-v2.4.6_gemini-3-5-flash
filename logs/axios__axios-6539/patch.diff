@@ -1,0 +1,21 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/adapters/http.js b/lib/adapters/http.js
+index 7c982fa..ea6c4fa 100755
+--- a/lib/adapters/http.js
++++ b/lib/adapters/http.js
+@@ -229,6 +229,15 @@ export default isHttpAdapterSupported && function httpAdapter(config) {
+ 
+     // Parse url
+     const fullPath = buildFullPath(config.baseURL, config.url);
++
++    if (/^\s*\/\//.test(fullPath)) {
++      return reject(new AxiosError(
++        'Protocol-relative URLs are not supported server-side',
++        AxiosError.ERR_INVALID_URL,
++        config
++      ));
++    }
++
+     const parsed = new URL(fullPath, 'http://localhost');
+     const protocol = parsed.protocol || supportedProtocols[0];
+ 

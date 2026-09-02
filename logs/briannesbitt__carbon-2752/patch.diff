@@ -1,0 +1,21 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Carbon/Traits/Comparison.php b/src/Carbon/Traits/Comparison.php
+index 30a4d73d..ee4acbb2 100644
+--- a/src/Carbon/Traits/Comparison.php
++++ b/src/Carbon/Traits/Comparison.php
+@@ -1027,7 +1027,14 @@ trait Comparison
+         }
+ 
+         if (preg_match(
+-            '/^(january|february|march|april|may|june|july|august|september|october|november|december)\s+\d+$/i',
++            '/^(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)$/i',
++            $tester
++        )) {
++            return (int) $current->format('n') === (int) $other->format('n');
++        }
++
++        if (preg_match(
++            '/^(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sep|sept|october|oct|november|nov|december|dec)\\s+\\d+$/i',
+             $tester
+         )) {
+             return $current->startOfMonth()->eq($other->startOfMonth());

@@ -1,0 +1,107 @@
+diff --git a/src/Fixer/PhpUnit/PhpUnitAttributesFixer.php b/src/Fixer/PhpUnit/PhpUnitAttributesFixer.php
+index a6246afd7..334b629dd 100644
+--- a/src/Fixer/PhpUnit/PhpUnitAttributesFixer.php
++++ b/src/Fixer/PhpUnit/PhpUnitAttributesFixer.php
+@@ -230,6 +230,9 @@ private static function isAttributeAlreadyPresent(Tokens $tokens, int $index, ar
+             $determineAttributeFullyQualifiedName->setAccessible(true);
+         }
+ 
++        $insertedArguments = self::getNormalizedArguments($tokensToInsert);
++        $isRepeatable = self::isRepeatable($insertedClassName);
++
+         foreach (AttributeAnalyzer::collect($tokens, $attributeIndex) as $attributeAnalysis) {
+             foreach ($attributeAnalysis->getAttributes() as $attribute) {
+                 $className = ltrim($determineAttributeFullyQualifiedName->invokeArgs(
+@@ -240,7 +243,19 @@ private static function isAttributeAlreadyPresent(Tokens $tokens, int $index, ar
+                 ), '\\');
+ 
+                 if ($insertedClassName === $className) {
+-                    return true;
++                    if (!$isRepeatable) {
++                        return true;
++                    }
++
++                    $existingAttributeTokens = [];
++                    for ($i = $attribute['start']; $i <= $attribute['end']; ++$i) {
++                        $existingAttributeTokens[] = $tokens[$i];
++                    }
++                    $existingArguments = self::getNormalizedArguments($existingAttributeTokens);
++
++                    if ($insertedArguments === $existingArguments) {
++                        return true;
++                    }
+                 }
+             }
+         }
+@@ -248,6 +263,70 @@ private static function isAttributeAlreadyPresent(Tokens $tokens, int $index, ar
+         return false;
+     }
+ 
++    /**
++     * @param list<Token> $tokens
++     */
++    private static function getNormalizedArguments(array $tokens): string
++    {
++        $started = false;
++        $argTokens = [];
++        foreach ($tokens as $token) {
++            if ($token->equals('(')) {
++                $started = true;
++                continue;
++            }
++            if ($token->equals(')')) {
++                break;
++            }
++            if ($started) {
++                $argTokens[] = $token;
++            }
++        }
++
++        $argString = '';
++        foreach ($argTokens as $token) {
++            if ($token->isWhitespace()) {
++                continue;
++            }
++            $argString .= $token->getContent();
++        }
++
++        return str_replace("'", '"', $argString);
++    }
++
++    private static function isRepeatable(string $className): bool
++    {
++        static $nonRepeatableAttributes = [
++            'After',
++            'AfterClass',
++            'BackupGlobals',
++            'BackupStaticProperties',
++            'Before',
++            'BeforeClass',
++            'CoversNothing',
++            'DoesNotPerformAssertions',
++            'Large',
++            'Medium',
++            'PostCondition',
++            'PreCondition',
++            'PreserveGlobalState',
++            'RequiresPhp',
++            'RunInSeparateProcess',
++            'RunTestsInSeparateProcesses',
++            'Small',
++            'Test',
++            'TestDox',
++        ];
++
++        foreach ($nonRepeatableAttributes as $nonRepeatable) {
++            if (str_ends_with($className, '\\'.$nonRepeatable)) {
++                return false;
++            }
++        }
++
++        return true;
++    }
++
+     /**
+      * @return list<Token>
+      */
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

@@ -1,0 +1,43 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/core/lombok/eclipse/handlers/HandleSuperBuilder.java b/src/core/lombok/eclipse/handlers/HandleSuperBuilder.java
+index 0d327d5f..21589155 100644
+--- a/src/core/lombok/eclipse/handlers/HandleSuperBuilder.java
++++ b/src/core/lombok/eclipse/handlers/HandleSuperBuilder.java
+@@ -1106,6 +1106,15 @@ public class HandleSuperBuilder extends EclipseAnnotationHandler<SuperBuilder> {
+ 			}
+ 		}
+ 		
++		// 4. Add superclass name.
++		if (td.superclass != null) {
++			if (td.superclass instanceof QualifiedTypeReference) {
++				usedNames.add(String.valueOf(((QualifiedTypeReference) td.superclass).getLastToken()));
++			} else {
++				usedNames.add(String.valueOf(td.superclass.getTypeName()[0]));
++			}
++		}
++		
+ 		return usedNames;
+ 	}
+ 	
+diff --git a/src/core/lombok/javac/handlers/HandleSuperBuilder.java b/src/core/lombok/javac/handlers/HandleSuperBuilder.java
+index 7418ac87..bdcb6cee 100644
+--- a/src/core/lombok/javac/handlers/HandleSuperBuilder.java
++++ b/src/core/lombok/javac/handlers/HandleSuperBuilder.java
+@@ -1051,6 +1051,17 @@ public class HandleSuperBuilder extends JavacAnnotationHandler<SuperBuilder> {
+ 			}
+ 		}
+ 		
++		// 4. Add superclass name.
++		JCTree extendsClause = Javac.getExtendsClause(td);
++		if (extendsClause != null) {
++			if (extendsClause instanceof JCTypeApply) extendsClause = ((JCTypeApply) extendsClause).getType();
++			if (extendsClause instanceof JCFieldAccess) {
++				usedNames.add(((JCFieldAccess) extendsClause).getIdentifier().toString());
++			} else {
++				usedNames.add(extendsClause.toString());
++			}
++		}
++		
+ 		return usedNames;
+ 	}
+ 	

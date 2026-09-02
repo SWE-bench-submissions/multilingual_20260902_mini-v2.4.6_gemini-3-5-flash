@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/diff/props.js b/src/diff/props.js
+index 5221f843..62629bee 100644
+--- a/src/diff/props.js
++++ b/src/diff/props.js
+@@ -116,7 +116,7 @@ export function setProperty(dom, name, value, oldValue, isSvg) {
+ 		!isSvg &&
+ 		name in dom
+ 	) {
+-		dom[name] = value == null ? '' : value;
++		dom[name] = value == null ? (name === 'contentEditable' ? 'inherit' : '') : value;
+ 	} else if (typeof value != 'function' && name !== 'dangerouslySetInnerHTML') {
+ 		if (name !== (name = name.replace(/xlink:?/, ''))) {
+ 			if (value == null || value === false) {

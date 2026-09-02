@@ -1,0 +1,117 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/modules/logging/filters.go b/modules/logging/filters.go
+index aa96e5e..d7b7613 100644
+--- a/modules/logging/filters.go
++++ b/modules/logging/filters.go
+@@ -23,6 +23,7 @@ import (
+ 	"net/url"
+ 	"regexp"
+ 	"strconv"
++	"time"
+ 
+ 	"github.com/caddyserver/caddy/v2"
+ 	"github.com/caddyserver/caddy/v2/caddyconfig/caddyfile"
+@@ -454,9 +455,43 @@ func (m *CookieFilter) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
+ 	return nil
+ }
+ 
+-// Filter filters the input field.
+-func (m CookieFilter) Filter(in zapcore.Field) zapcore.Field {
+-	originRequest := http.Request{Header: http.Header{"Cookie": []string{in.String}}}
++type stringArrayCollector []string
++
++func (c *stringArrayCollector) AppendArray(zapcore.ArrayMarshaler) error { return nil }
++func (c *stringArrayCollector) AppendObject(zapcore.ObjectMarshaler) error { return nil }
++func (c *stringArrayCollector) AppendReflected(interface{}) error         { return nil }
++func (c *stringArrayCollector) AppendBool(bool)                           {}
++func (c *stringArrayCollector) AppendByteString([]byte)                   {}
++func (c *stringArrayCollector) AppendComplex128(complex128)               {}
++func (c *stringArrayCollector) AppendComplex64(complex64)                 {}
++func (c *stringArrayCollector) AppendFloat64(float64)                     {}
++func (c *stringArrayCollector) AppendFloat32(float32)                     {}
++func (c *stringArrayCollector) AppendInt(int)                             {}
++func (c *stringArrayCollector) AppendInt64(int64)                         {}
++func (c *stringArrayCollector) AppendInt32(int32)                         {}
++func (c *stringArrayCollector) AppendInt16(int16)                         {}
++func (c *stringArrayCollector) AppendInt8(int8)                           {}
++func (c *stringArrayCollector) AppendString(s string)                     { *c = append(*c, s) }
++func (c *stringArrayCollector) AppendUint(uint)                           {}
++func (c *stringArrayCollector) AppendUint64(uint64)                       {}
++func (c *stringArrayCollector) AppendUint32(uint32)                       {}
++func (c *stringArrayCollector) AppendUint16(uint16)                       {}
++func (c *stringArrayCollector) AppendUint8(uint8)                         {}
++func (c *stringArrayCollector) AppendUintptr(uintptr)                     {}
++func (c *stringArrayCollector) AppendDuration(time.Duration)              {}
++func (c *stringArrayCollector) AppendTime(time.Time)                      {}
++
++type loggableStringArray []string
++
++func (sa loggableStringArray) MarshalLogArray(enc zapcore.ArrayEncoder) error {
++	for _, s := range sa {
++		enc.AppendString(s)
++	}
++	return nil
++}
++
++func (m CookieFilter) filterCookieHeader(headerVal string) string {
++	originRequest := http.Request{Header: http.Header{"Cookie": []string{headerVal}}}
+ 	cookies := originRequest.Cookies()
+ 	transformedRequest := http.Request{Header: make(http.Header)}
+ 
+@@ -486,8 +521,55 @@ OUTER:
+ 		transformedRequest.AddCookie(c)
+ 	}
+ 
+-	in.String = transformedRequest.Header.Get("Cookie")
++	return transformedRequest.Header.Get("Cookie")
++}
++
++// Filter filters the input field.
++func (m CookieFilter) Filter(in zapcore.Field) zapcore.Field {
++	if in.Type == zapcore.StringType {
++		in.String = m.filterCookieHeader(in.String)
++		return in
++	}
++
++	var stringsSlice []string
++	isSlice := false
++
++	switch in.Type {
++	case zapcore.ArrayMarshalerType:
++		if marshaler, ok := in.Interface.(zapcore.ArrayMarshaler); ok {
++			var collector stringArrayCollector
++			_ = marshaler.MarshalLogArray(&collector)
++			stringsSlice = collector
++			isSlice = true
++		}
++	default:
++		switch v := in.Interface.(type) {
++		case []string:
++			stringsSlice = v
++			isSlice = true
++		case zapcore.ArrayMarshaler:
++			var collector stringArrayCollector
++			_ = v.MarshalLogArray(&collector)
++			stringsSlice = collector
++			isSlice = true
++		}
++	}
++
++	if isSlice {
++		var filteredStrings []string
++		for _, s := range stringsSlice {
++			filtered := m.filterCookieHeader(s)
++			if filtered != "" {
++				filteredStrings = append(filteredStrings, filtered)
++			}
++		}
++
++		in.Type = zapcore.ArrayMarshalerType
++		in.Interface = loggableStringArray(filteredStrings)
++		return in
++	}
+ 
++	in.String = m.filterCookieHeader(in.String)
+ 	return in
+ }
+ 

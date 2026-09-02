@@ -1,0 +1,26 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/diff/index.js b/src/diff/index.js
+index a545a320..a7eb763a 100644
+--- a/src/diff/index.js
++++ b/src/diff/index.js
+@@ -438,7 +438,7 @@ function diffElementNodes(
+ 			if (
+ 				'value' in newProps &&
+ 				(i = newProps.value) !== undefined &&
+-				i !== dom.value
++				(i !== dom.value || dom.nodeName === 'PROGRESS')
+ 			) {
+ 				setProperty(dom, 'value', i, oldProps.value, false);
+ 			}
+diff --git a/src/diff/props.js b/src/diff/props.js
+index 0d98cf14..424f1061 100644
+--- a/src/diff/props.js
++++ b/src/diff/props.js
+@@ -117,6 +117,7 @@ export function setProperty(dom, name, value, oldValue, isSvg) {
+ 		name in dom
+ 	) {
+ 		dom[name] = value == null ? '' : value;
++		if (value == null && name === 'value' && dom.nodeName === 'PROGRESS') dom.removeAttribute(name);
+ 	} else if (typeof value != 'function' && name !== 'dangerouslySetInnerHTML') {
+ 		const oldName = name;
+ 		if (name !== (name = name.replace(/^(xlink|xmlns):?/, ''))) {

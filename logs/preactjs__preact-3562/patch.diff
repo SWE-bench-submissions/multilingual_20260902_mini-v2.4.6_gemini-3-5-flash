@@ -1,0 +1,53 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/compat/src/render.js b/compat/src/render.js
+index fa1544bb..36779464 100644
+--- a/compat/src/render.js
++++ b/compat/src/render.js
+@@ -117,9 +117,36 @@ options.vnode = vnode => {
+ 		const nonCustomElement = type.indexOf('-') === -1;
+ 		normalizedProps = {};
+ 
++		let onChangeKey, onInputKey;
++		for (let k in props) {
++			if (/^onchange$/i.test(k)) onChangeKey = k;
++			else if (/^oninput$/i.test(k)) onInputKey = k;
++		}
++
++		let isConvertibleonChange = false;
++		if (onChangeKey && (type === 'textarea' || type === 'input')) {
++			isConvertibleonChange = !onChangeInputType(props.type);
++		}
++
++		let combinedInput;
++		if (isConvertibleonChange && onInputKey) {
++			const onChangeVal = props[onChangeKey];
++			const onInputVal = props[onInputKey];
++			combinedInput = function(e) {
++				if (typeof onInputVal === 'function') onInputVal.call(this, e);
++				if (typeof onChangeVal === 'function') onChangeVal.call(this, e);
++			};
++		}
++
+ 		for (let i in props) {
+ 			let value = props[i];
+ 
++			if (i === onChangeKey && combinedInput) {
++				value = combinedInput;
++			} else if (i === onInputKey && combinedInput) {
++				value = combinedInput;
++			}
++
+ 			if (IS_DOM && i === 'children' && type === 'noscript') {
+ 				// Emulate React's behavior of not rendering the contents of noscript tags on the client.
+ 				continue;
+@@ -145,8 +172,8 @@ options.vnode = vnode => {
+ 			} else if (/ondoubleclick/i.test(i)) {
+ 				i = 'ondblclick';
+ 			} else if (
+-				/^onchange(textarea|input)/i.test(i + type) &&
+-				!onChangeInputType(props.type)
++				isConvertibleonChange &&
++				/^onchange$/i.test(i)
+ 			) {
+ 				i = 'oninput';
+ 			} else if (/^onfocus$/i.test(i)) {

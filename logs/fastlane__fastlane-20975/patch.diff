@@ -1,0 +1,16 @@
+diff --git a/match/lib/match/storage/s3_storage.rb b/match/lib/match/storage/s3_storage.rb
+index 3ef0c68ea..2b23fafd4 100644
+--- a/match/lib/match/storage/s3_storage.rb
++++ b/match/lib/match/storage/s3_storage.rb
+@@ -102,7 +102,10 @@ module Match
+         self.working_directory = Dir.mktmpdir
+ 
+         s3_client.find_bucket!(s3_bucket).objects(prefix: s3_object_prefix).each do |object|
++          next if object.key.end_with?('/')
++
+           file_path = strip_s3_object_prefix(object.key) # :s3_object_prefix:team_id/path/to/file
++          next if file_path.empty? || file_path == "/"
+ 
+           # strip s3_prefix from file_path
+           download_path = File.join(self.working_directory, file_path)
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

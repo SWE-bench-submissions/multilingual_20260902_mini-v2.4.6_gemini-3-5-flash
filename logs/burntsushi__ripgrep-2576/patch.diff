@@ -1,0 +1,26 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/crates/regex/src/word.rs b/crates/regex/src/word.rs
+index af4480a..015f931 100644
+--- a/crates/regex/src/word.rs
++++ b/crates/regex/src/word.rs
+@@ -133,7 +133,19 @@ impl WordMatcher {
+             None => return Ok(None),
+             Some(m) => Match::new(m.start(), m.end()),
+         };
+-        if cand.start() == 0 || cand.end() == haystack.len() {
++        let mut matched_start_anchor = cand.start() == 0;
++        if !matched_start_anchor && cand.start() > 0 {
++            if haystack[cand.start() - 1] == b'\n' {
++                matched_start_anchor = true;
++            }
++        }
++        let mut matched_end_anchor = cand.end() == haystack.len();
++        if !matched_end_anchor && cand.end() < haystack.len() {
++            if haystack[cand.end()] == b'\n' || haystack[cand.end()] == b'\r' {
++                matched_end_anchor = true;
++            }
++        }
++        if matched_start_anchor || matched_end_anchor {
+             return Err(());
+         }
+         let (_, slen) = bstr::decode_utf8(&haystack[cand]);

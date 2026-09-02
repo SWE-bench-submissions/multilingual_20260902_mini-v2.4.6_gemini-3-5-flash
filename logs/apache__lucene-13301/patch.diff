@@ -1,0 +1,97 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lucene/core/src/java/org/apache/lucene/geo/XYCircle.java b/lucene/core/src/java/org/apache/lucene/geo/XYCircle.java
+index aea05e4aa5..45c776e5e9 100644
+--- a/lucene/core/src/java/org/apache/lucene/geo/XYCircle.java
++++ b/lucene/core/src/java/org/apache/lucene/geo/XYCircle.java
+@@ -48,8 +48,10 @@ public final class XYCircle extends XYGeometry {
+     if (Float.isFinite(radius) == false) {
+       throw new IllegalArgumentException("radius must be finite, got " + radius);
+     }
+-    this.x = checkVal(x);
+-    this.y = checkVal(y);
++    x = checkVal(x);
++    y = checkVal(y);
++    this.x = x == 0.0f ? 0.0f : x;
++    this.y = y == 0.0f ? 0.0f : y;
+     this.radius = radius;
+   }
+ 
+@@ -78,7 +80,7 @@ public final class XYCircle extends XYGeometry {
+     if (this == o) return true;
+     if (!(o instanceof XYCircle)) return false;
+     XYCircle circle = (XYCircle) o;
+-    return x == circle.x && y == circle.y && radius == circle.radius;
++    return Float.compare(circle.x, x) == 0 && Float.compare(circle.y, y) == 0 && Float.compare(circle.radius, radius) == 0;
+   }
+ 
+   @Override
+diff --git a/lucene/core/src/java/org/apache/lucene/geo/XYPoint.java b/lucene/core/src/java/org/apache/lucene/geo/XYPoint.java
+index e2afddb8ef..4f41813787 100644
+--- a/lucene/core/src/java/org/apache/lucene/geo/XYPoint.java
++++ b/lucene/core/src/java/org/apache/lucene/geo/XYPoint.java
+@@ -41,8 +41,10 @@ public final class XYPoint extends XYGeometry {
+ 
+   /** Creates a new Point from the supplied latitude/longitude. */
+   public XYPoint(float x, float y) {
+-    this.x = checkVal(x);
+-    this.y = checkVal(y);
++    x = checkVal(x);
++    y = checkVal(y);
++    this.x = x == 0.0f ? 0.0f : x;
++    this.y = y == 0.0f ? 0.0f : y;
+   }
+ 
+   /** Returns latitude value at given index */
+@@ -65,7 +67,7 @@ public final class XYPoint extends XYGeometry {
+     if (this == o) return true;
+     if (!(o instanceof XYPoint)) return false;
+     XYPoint point = (XYPoint) o;
+-    return point.x == x && point.y == y;
++    return Float.compare(point.x, x) == 0 && Float.compare(point.y, y) == 0;
+   }
+ 
+   @Override
+diff --git a/lucene/core/src/java/org/apache/lucene/geo/XYRectangle.java b/lucene/core/src/java/org/apache/lucene/geo/XYRectangle.java
+index ecf68b6f6f..6a2a0a8cdf 100644
+--- a/lucene/core/src/java/org/apache/lucene/geo/XYRectangle.java
++++ b/lucene/core/src/java/org/apache/lucene/geo/XYRectangle.java
+@@ -42,10 +42,14 @@ public final class XYRectangle extends XYGeometry {
+       throw new IllegalArgumentException(
+           "minY must be lower than maxY, got " + minY + " > " + maxY);
+     }
+-    this.minX = checkVal(minX);
+-    this.maxX = checkVal(maxX);
+-    this.minY = checkVal(minY);
+-    this.maxY = checkVal(maxY);
++    minX = checkVal(minX);
++    maxX = checkVal(maxX);
++    minY = checkVal(minY);
++    maxY = checkVal(maxY);
++    this.minX = minX == 0.0f ? 0.0f : minX;
++    this.maxX = maxX == 0.0f ? 0.0f : maxX;
++    this.minY = minY == 0.0f ? 0.0f : minY;
++    this.maxY = maxY == 0.0f ? 0.0f : maxY;
+   }
+ 
+   @Override
+@@ -88,16 +92,10 @@ public final class XYRectangle extends XYGeometry {
+ 
+   @Override
+   public int hashCode() {
+-    int result;
+-    long temp;
+-    temp = Float.floatToIntBits(minX);
+-    result = (int) (temp ^ (temp >>> 32));
+-    temp = Float.floatToIntBits(minY);
+-    result = 31 * result + (int) (temp ^ (temp >>> 32));
+-    temp = Float.floatToIntBits(maxX);
+-    result = 31 * result + (int) (temp ^ (temp >>> 32));
+-    temp = Float.floatToIntBits(maxY);
+-    result = 31 * result + (int) (temp ^ (temp >>> 32));
++    int result = Float.hashCode(minX);
++    result = 31 * result + Float.hashCode(minY);
++    result = 31 * result + Float.hashCode(maxX);
++    result = 31 * result + Float.hashCode(maxY);
+     return result;
+   }
+ 

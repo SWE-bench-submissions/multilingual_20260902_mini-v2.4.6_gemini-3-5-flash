@@ -1,0 +1,300 @@
+diff --git a/processing/src/main/java/org/apache/druid/java/util/common/Intervals.java b/processing/src/main/java/org/apache/druid/java/util/common/Intervals.java
+index 96f858fd4b..f8bb850fd8 100644
+--- a/processing/src/main/java/org/apache/druid/java/util/common/Intervals.java
++++ b/processing/src/main/java/org/apache/druid/java/util/common/Intervals.java
+@@ -20,7 +20,6 @@
+ package org.apache.druid.java.util.common;
+ 
+ import com.google.common.collect.ImmutableList;
+-import org.apache.druid.java.util.common.guava.Comparators;
+ import org.joda.time.DateTime;
+ import org.joda.time.Interval;
+ import org.joda.time.chrono.ISOChronology;
+@@ -81,12 +80,43 @@ public final class Intervals
+    * @param sortedIntervals Candidate overlapping intervals, sorted in ascending
+    *                        order, using {@link Comparators#intervalsByStartThenEnd()}.
+    * @return The first overlapping interval, if one exists, otherwise null.
+-   */
++   */  public static boolean overlaps(Interval i1, Interval i2)
++  {
++    long s1 = i1.getStartMillis();
++    long e1 = i1.getEndMillis();
++    long s2 = i2.getStartMillis();
++    long e2 = i2.getEndMillis();
++    if (s1 == e1 && s2 == e2) {
++      return s1 == s2;
++    }
++    if (s1 == e1) {
++      return s2 <= s1 && s1 < e2;
++    }
++    if (s2 == e2) {
++      return s1 <= s2 && s2 < e1;
++    }
++    return s1 < e2 && s2 < e1;
++  }
++
++  @Nullable
++  public static Interval overlap(Interval i1, Interval i2)
++  {
++    if (!overlaps(i1, i2)) {
++      return null;
++    }
++    return new Interval(
++        Math.max(i1.getStartMillis(), i2.getStartMillis()),
++        Math.min(i1.getEndMillis(), i2.getEndMillis()),
++        i1.getChronology()
++    );
++  }
++
++
+   @Nullable
+   public static Interval findOverlappingInterval(Interval searchInterval, Interval[] sortedIntervals)
+   {
+     for (Interval interval : sortedIntervals) {
+-      if (interval.overlaps(searchInterval)) {
++      if (overlaps(interval, searchInterval)) {
+         return interval;
+       } else if (interval.getStart().isAfter(searchInterval.getEnd())) {
+         // Intervals after this cannot have an overlap
+diff --git a/processing/src/main/java/org/apache/druid/java/util/common/JodaUtils.java b/processing/src/main/java/org/apache/druid/java/util/common/JodaUtils.java
+index 5d15bfe717..097cac378b 100644
+--- a/processing/src/main/java/org/apache/druid/java/util/common/JodaUtils.java
++++ b/processing/src/main/java/org/apache/druid/java/util/common/JodaUtils.java
+@@ -129,7 +129,7 @@ public class JodaUtils
+           if (currInterval.abuts(next)) {
+             currInterval = new Interval(currInterval.getStart(), next.getEnd());
+             peekingIterator.next();
+-          } else if (currInterval.overlaps(next)) {
++          } else if (Intervals.overlaps(currInterval, next)) {
+             DateTime nextEnd = next.getEnd();
+             DateTime currEnd = currInterval.getEnd();
+             currInterval = new Interval(
+@@ -165,7 +165,7 @@ public class JodaUtils
+         throw new IAE("Intervals should not contain nulls");
+       }
+       verifyAscendingSortOrder(previous, current);
+-      if (previous != null && previous.overlaps(current)) {
++      if (previous != null && Intervals.overlaps(previous, current)) {
+         retVal = true;
+         break;
+       }
+diff --git a/processing/src/main/java/org/apache/druid/query/aggregation/FilteredAggregatorFactory.java b/processing/src/main/java/org/apache/druid/query/aggregation/FilteredAggregatorFactory.java
+index 722bfe12ff..4db993fb19 100644
+--- a/processing/src/main/java/org/apache/druid/query/aggregation/FilteredAggregatorFactory.java
++++ b/processing/src/main/java/org/apache/druid/query/aggregation/FilteredAggregatorFactory.java
+@@ -25,6 +25,7 @@ import com.google.common.base.Preconditions;
+ import com.google.common.base.Strings;
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.ImmutableSet;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.query.PerSegmentQueryOptimizationContext;
+ import org.apache.druid.query.filter.DimFilter;
+ import org.apache.druid.query.filter.Filter;
+@@ -232,7 +233,7 @@ public class FilteredAggregatorFactory extends AggregatorFactory
+ 
+       boolean segmentIsCovered = false;
+       for (Interval filterInterval : filterIntervals) {
+-        Interval overlap = filterInterval.overlap(segmentInterval);
++        Interval overlap = Intervals.overlap(filterInterval, segmentInterval);
+         if (overlap == null) {
+           excludedFilterIntervals.add(filterInterval);
+           continue;
+diff --git a/processing/src/main/java/org/apache/druid/query/vector/VectorCursorGranularizer.java b/processing/src/main/java/org/apache/druid/query/vector/VectorCursorGranularizer.java
+index 163befcf28..8a478feea8 100644
+--- a/processing/src/main/java/org/apache/druid/query/vector/VectorCursorGranularizer.java
++++ b/processing/src/main/java/org/apache/druid/query/vector/VectorCursorGranularizer.java
+@@ -20,6 +20,7 @@
+ package org.apache.druid.query.vector;
+ 
+ import com.google.common.collect.Iterables;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.java.util.common.granularity.Granularity;
+ import org.apache.druid.segment.StorageAdapter;
+ import org.apache.druid.segment.column.ColumnHolder;
+@@ -80,7 +81,7 @@ public class VectorCursorGranularizer
+     final DateTime maxTime = storageAdapter.getMaxTime();
+ 
+     final Interval storageAdapterInterval = new Interval(minTime, granularity.bucketEnd(maxTime));
+-    final Interval clippedQueryInterval = queryInterval.overlap(storageAdapterInterval);
++    final Interval clippedQueryInterval = Intervals.overlap(queryInterval, storageAdapterInterval);
+ 
+     if (clippedQueryInterval == null) {
+       return null;
+diff --git a/processing/src/main/java/org/apache/druid/segment/QueryableIndexStorageAdapter.java b/processing/src/main/java/org/apache/druid/segment/QueryableIndexStorageAdapter.java
+index c0c117b8c8..d11cd3a80c 100644
+--- a/processing/src/main/java/org/apache/druid/segment/QueryableIndexStorageAdapter.java
++++ b/processing/src/main/java/org/apache/druid/segment/QueryableIndexStorageAdapter.java
+@@ -22,6 +22,7 @@ package org.apache.druid.segment;
+ import com.google.common.annotations.VisibleForTesting;
+ import org.apache.druid.java.util.common.DateTimes;
+ import org.apache.druid.java.util.common.ISE;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.java.util.common.granularity.Granularities;
+ import org.apache.druid.java.util.common.granularity.Granularity;
+ import org.apache.druid.java.util.common.guava.Sequence;
+@@ -294,11 +295,11 @@ public class QueryableIndexStorageAdapter implements StorageAdapter
+     final DateTime maxTime = getMaxTime();
+     final Interval dataInterval = new Interval(minTime, gran.bucketEnd(maxTime));
+ 
+-    if (!interval.overlaps(dataInterval)) {
++    if (!Intervals.overlaps(interval, dataInterval)) {
+       return null;
+     }
+ 
+-    return interval.overlap(dataInterval);
++    return Intervals.overlap(interval, dataInterval);
+   }
+ 
+   @VisibleForTesting
+diff --git a/processing/src/main/java/org/apache/druid/segment/ReferenceCountingSegment.java b/processing/src/main/java/org/apache/druid/segment/ReferenceCountingSegment.java
+index 55e390463b..f5314b8b41 100644
+--- a/processing/src/main/java/org/apache/druid/segment/ReferenceCountingSegment.java
++++ b/processing/src/main/java/org/apache/druid/segment/ReferenceCountingSegment.java
+@@ -20,6 +20,7 @@
+ package org.apache.druid.segment;
+ 
+ import com.google.common.base.Preconditions;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.timeline.Overshadowable;
+ import org.apache.druid.timeline.SegmentId;
+ import org.apache.druid.timeline.partition.ShardSpec;
+@@ -123,7 +124,7 @@ public class ReferenceCountingSegment extends ReferenceCountingCloseableObject<S
+   public boolean overshadows(ReferenceCountingSegment other)
+   {
+     if (baseObject.getId().getDataSource().equals(other.baseObject.getId().getDataSource())
+-        && baseObject.getId().getInterval().overlaps(other.baseObject.getId().getInterval())) {
++        && Intervals.overlaps(baseObject.getId().getInterval(), other.baseObject.getId().getInterval())) {
+       final int majorVersionCompare = baseObject.getId().getVersion().compareTo(other.baseObject.getId().getVersion());
+       if (majorVersionCompare > 0) {
+         return true;
+diff --git a/processing/src/main/java/org/apache/druid/segment/RowBasedStorageAdapter.java b/processing/src/main/java/org/apache/druid/segment/RowBasedStorageAdapter.java
+index b537e9d69d..c87efb587f 100644
+--- a/processing/src/main/java/org/apache/druid/segment/RowBasedStorageAdapter.java
++++ b/processing/src/main/java/org/apache/druid/segment/RowBasedStorageAdapter.java
+@@ -178,7 +178,7 @@ public class RowBasedStorageAdapter<RowType> implements StorageAdapter
+       @Nullable final QueryMetrics<?> queryMetrics
+   )
+   {
+-    final Interval actualInterval = queryInterval.overlap(new Interval(getMinTime(), gran.bucketEnd(getMaxTime())));
++    final Interval actualInterval = Intervals.overlap(queryInterval, new Interval(getMinTime(), gran.bucketEnd(getMaxTime())));
+ 
+     if (actualInterval == null) {
+       return Sequences.empty();
+diff --git a/processing/src/main/java/org/apache/druid/segment/incremental/IncrementalIndexStorageAdapter.java b/processing/src/main/java/org/apache/druid/segment/incremental/IncrementalIndexStorageAdapter.java
+index 5c2271744d..378a8fc444 100644
+--- a/processing/src/main/java/org/apache/druid/segment/incremental/IncrementalIndexStorageAdapter.java
++++ b/processing/src/main/java/org/apache/druid/segment/incremental/IncrementalIndexStorageAdapter.java
+@@ -22,6 +22,7 @@ package org.apache.druid.segment.incremental;
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.Iterators;
+ import com.google.common.collect.Lists;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.java.util.common.granularity.Granularity;
+ import org.apache.druid.java.util.common.guava.Sequence;
+ import org.apache.druid.java.util.common.guava.Sequences;
+@@ -274,10 +275,10 @@ public class IncrementalIndexStorageAdapter implements StorageAdapter
+ 
+     final Interval dataInterval = new Interval(getMinTime(), gran.bucketEnd(getMaxTime()));
+ 
+-    if (!interval.overlaps(dataInterval)) {
++    if (!Intervals.overlaps(interval, dataInterval)) {
+       return Sequences.empty();
+     }
+-    final Interval actualInterval = interval.overlap(dataInterval);
++    final Interval actualInterval = Intervals.overlap(interval, dataInterval);
+     Iterable<Interval> intervals = gran.getIterable(actualInterval);
+     if (descending) {
+       intervals = Lists.reverse(ImmutableList.copyOf(intervals));
+diff --git a/processing/src/main/java/org/apache/druid/timeline/DataSegment.java b/processing/src/main/java/org/apache/druid/timeline/DataSegment.java
+index c0560a8398..58447b1727 100644
+--- a/processing/src/main/java/org/apache/druid/timeline/DataSegment.java
++++ b/processing/src/main/java/org/apache/druid/timeline/DataSegment.java
+@@ -37,6 +37,7 @@ import it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap;
+ import org.apache.druid.guice.annotations.PublicApi;
+ import org.apache.druid.jackson.CommaListJoinDeserializer;
+ import org.apache.druid.jackson.CommaListJoinSerializer;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.query.SegmentDescriptor;
+ import org.apache.druid.timeline.partition.NumberedShardSpec;
+ import org.apache.druid.timeline.partition.ShardSpec;
+@@ -355,7 +356,7 @@ public class DataSegment implements Comparable<DataSegment>, Overshadowable<Data
+   @Override
+   public boolean overshadows(DataSegment other)
+   {
+-    if (id.getDataSource().equals(other.id.getDataSource()) && id.getInterval().overlaps(other.id.getInterval())) {
++    if (id.getDataSource().equals(other.id.getDataSource()) && Intervals.overlaps(id.getInterval(), other.id.getInterval())) {
+       final int majorVersionCompare = id.getVersion().compareTo(other.id.getVersion());
+       if (majorVersionCompare > 0) {
+         return true;
+diff --git a/processing/src/main/java/org/apache/druid/timeline/VersionedIntervalTimeline.java b/processing/src/main/java/org/apache/druid/timeline/VersionedIntervalTimeline.java
+index dc7c2520c3..47a88bdaed 100644
+--- a/processing/src/main/java/org/apache/druid/timeline/VersionedIntervalTimeline.java
++++ b/processing/src/main/java/org/apache/druid/timeline/VersionedIntervalTimeline.java
+@@ -25,6 +25,7 @@ import com.google.common.collect.FluentIterable;
+ import com.google.common.collect.Iterators;
+ import com.google.errorprone.annotations.concurrent.GuardedBy;
+ import org.apache.druid.java.util.common.DateTimes;
++import org.apache.druid.java.util.common.Intervals;
+ import org.apache.druid.java.util.common.UOE;
+ import org.apache.druid.java.util.common.guava.Comparators;
+ import org.apache.druid.timeline.partition.PartitionChunk;
+@@ -472,7 +473,7 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+           new Interval(interval.getStart(), DateTimes.MAX)
+       );
+ 
+-      if (lower == null || !lower.overlaps(interval)) {
++      if (lower == null || !Intervals.overlaps(lower, interval)) {
+         return false;
+       }
+ 
+@@ -565,11 +566,11 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+     Interval currKey = key;
+     Interval entryInterval = entry.getTrueInterval();
+ 
+-    if (!currKey.overlaps(entryInterval)) {
++    if (!Intervals.overlaps(currKey, entryInterval)) {
+       return false;
+     }
+ 
+-    while (entryInterval != null && currKey != null && currKey.overlaps(entryInterval)) {
++    while (entryInterval != null && currKey != null && Intervals.overlaps(currKey, entryInterval)) {
+       final Interval nextKey = timeline.higherKey(currKey);
+ 
+       final int versionCompare = versionComparator.compare(
+@@ -703,7 +704,7 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+     timeline.remove(interval);
+ 
+     for (Entry<Interval, TreeMap<VersionType, TimelineEntry>> versionEntry : allTimelineEntries.entrySet()) {
+-      if (versionEntry.getKey().overlap(interval) != null) {
++      if (Intervals.overlap(versionEntry.getKey(), interval) != null) {
+         if (incompleteOk) {
+           add(timeline, versionEntry.getKey(), versionEntry.getValue().lastEntry().getValue());
+         } else {
+@@ -736,7 +737,7 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+ 
+       // exclude empty partition holders (i.e. tombstones) since they do not add value
+       // for higher level code...they have no data rows...
+-      if ((!skipObjectsWithNoData || val.partitionHolder.hasData()) && timelineInterval.overlaps(interval)) {
++      if ((!skipObjectsWithNoData || val.partitionHolder.hasData()) && Intervals.overlaps(timelineInterval, interval)) {
+         retVal.add(
+             new TimelineObjectHolder<>(
+                 timelineInterval,
+@@ -753,7 +754,7 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+     }
+ 
+     TimelineObjectHolder<VersionType, ObjectType> firstEntry = retVal.get(0);
+-    if (interval.overlaps(firstEntry.getInterval()) &&
++    if (Intervals.overlaps(interval, firstEntry.getInterval()) &&
+         interval.getStart().isAfter(firstEntry.getInterval().getStart())) {
+       retVal.set(
+           0,
+@@ -767,7 +768,7 @@ public class VersionedIntervalTimeline<VersionType, ObjectType extends Overshado
+     }
+ 
+     TimelineObjectHolder<VersionType, ObjectType> lastEntry = retVal.get(retVal.size() - 1);
+-    if (interval.overlaps(lastEntry.getInterval()) && interval.getEnd().isBefore(lastEntry.getInterval().getEnd())) {
++    if (Intervals.overlaps(interval, lastEntry.getInterval()) && interval.getEnd().isBefore(lastEntry.getInterval().getEnd())) {
+       retVal.set(
+           retVal.size() - 1,
+           new TimelineObjectHolder<>(
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

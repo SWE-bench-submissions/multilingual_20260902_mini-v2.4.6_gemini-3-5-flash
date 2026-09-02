@@ -1,0 +1,43 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Carbon/CarbonInterval.php b/src/Carbon/CarbonInterval.php
+index c49bdad4..ec91f47c 100644
+--- a/src/Carbon/CarbonInterval.php
++++ b/src/Carbon/CarbonInterval.php
+@@ -294,6 +294,11 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+      */
+     protected ?DateInterval $rawInterval = null;
+ 
++    /**
++     * Is the interval absolute?
++     */
++    protected bool $absolute = false;
++
+     protected ?array $initialValues = null;
+ 
+     /**
+@@ -1107,6 +1112,7 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+         $interval->rawInterval = $rawInterval;
+         $interval->startDate = $start;
+         $interval->endDate = $end;
++        $interval->absolute = $absolute;
+         $interval->initialValues = $interval->getInnerValues();
+ 
+         return $interval;
+@@ -2401,6 +2407,8 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+             $this->invert = $interval->invert;
+         }
+ 
++        $this->absolute = $interval->absolute;
++
+         return $this;
+     }
+ 
+@@ -2591,7 +2599,7 @@ class CarbonInterval extends DateInterval implements CarbonConverterInterface
+         $this->checkStartAndEnd();
+ 
+         if ($this->startDate && $this->endDate) {
+-            return $this->startDate->diffInUnit($unit, $this->endDate);
++            return $this->startDate->diffInUnit($unit, $this->endDate, $this->absolute);
+         }
+ 
+         $result = 0;

@@ -1,0 +1,87 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/modules/caddyhttp/reverseproxy/selectionpolicies.go b/modules/caddyhttp/reverseproxy/selectionpolicies.go
+index b56c807..c6b6a7a 100644
+--- a/modules/caddyhttp/reverseproxy/selectionpolicies.go
++++ b/modules/caddyhttp/reverseproxy/selectionpolicies.go
+@@ -613,9 +613,17 @@ type CookieHashSelection struct {
+ 	// Secret to hash (Hmac256) chosen upstream in cookie
+ 	Secret string `json:"secret,omitempty"`
+ 
++	// SameSite configuration for the cookie. Can be "none", "lax", "strict", or "default". Defaults to "none".
++	SameSite string `json:"same_site,omitempty"`
++	// Secure configuration for the cookie. Defaults to true.
++	Secure *bool `json:"secure,omitempty"`
++
+ 	// The fallback policy to use if the cookie is not present. Defaults to `random`.
+ 	FallbackRaw json.RawMessage `json:"fallback,omitempty" caddy:"namespace=http.reverse_proxy.selection_policies inline_key=policy"`
+ 	fallback    Selector
++
++	sameSite http.SameSite
++	secure   bool
+ }
+ 
+ // CaddyModule returns the Caddy module information.
+@@ -639,6 +647,26 @@ func (s *CookieHashSelection) Provision(ctx caddy.Context) error {
+ 		return fmt.Errorf("loading fallback selection policy: %s", err)
+ 	}
+ 	s.fallback = mod.(Selector)
++
++	switch strings.ToLower(s.SameSite) {
++	case "none", "":
++		s.sameSite = http.SameSiteNoneMode
++	case "lax":
++		s.sameSite = http.SameSiteLaxMode
++	case "strict":
++		s.sameSite = http.SameSiteStrictMode
++	case "default":
++		s.sameSite = http.SameSiteDefaultMode
++	default:
++		return fmt.Errorf("invalid cookie_same_site value: %s", s.SameSite)
++	}
++
++	if s.Secure == nil {
++		s.secure = true
++	} else {
++		s.secure = *s.Secure
++	}
++
+ 	return nil
+ }
+ 
+@@ -656,10 +684,11 @@ func (s CookieHashSelection) Select(pool UpstreamPool, req *http.Request, w http
+ 			return upstream
+ 		}
+ 		http.SetCookie(w, &http.Cookie{
+-			Name:   s.Name,
+-			Value:  sha,
+-			Path:   "/",
+-			Secure: false,
++			Name:     s.Name,
++			Value:    sha,
++			Path:     "/",
++			SameSite: s.sameSite,
++			Secure:   s.secure,
+ 		})
+ 		return upstream
+ 	}
+@@ -717,6 +746,20 @@ func (s *CookieHashSelection) UnmarshalCaddyfile(d *caddyfile.Dispenser) error {
+ 				return err
+ 			}
+ 			s.FallbackRaw = mod
++		case "cookie_same_site", "same_site":
++			if !d.NextArg() {
++				return d.ArgErr()
++			}
++			s.SameSite = d.Val()
++		case "cookie_secure", "secure":
++			if !d.NextArg() {
++				return d.ArgErr()
++			}
++			val, err := strconv.ParseBool(d.Val())
++			if err != nil {
++				return d.Errf("invalid boolean value for secure: %s", d.Val())
++			}
++			s.Secure = &val
+ 		default:
+ 			return d.Errf("unrecognized option '%s'", d.Val())
+ 		}

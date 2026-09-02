@@ -1,0 +1,62 @@
+diff --git a/caddyconfig/caddyfile/dispenser.go b/caddyconfig/caddyfile/dispenser.go
+index 580de4a..ddf3089 100644
+--- a/caddyconfig/caddyfile/dispenser.go
++++ b/caddyconfig/caddyfile/dispenser.go
+@@ -106,7 +106,7 @@ func (d *Dispenser) nextOnSameLine() bool {
+ 	}
+ 	curr := d.tokens[d.cursor]
+ 	next := d.tokens[d.cursor+1]
+-	if curr.File == next.File && curr.Line+curr.NumLineBreaks() == next.Line {
++	if curr.File == next.File && slicesEqual(curr.imports, next.imports) && curr.Line+curr.NumLineBreaks() == next.Line {
+ 		d.cursor++
+ 		return true
+ 	}
+@@ -127,7 +127,7 @@ func (d *Dispenser) NextLine() bool {
+ 	}
+ 	curr := d.tokens[d.cursor]
+ 	next := d.tokens[d.cursor+1]
+-	if curr.File != next.File || curr.Line+curr.NumLineBreaks() < next.Line {
++	if curr.File != next.File || !slicesEqual(curr.imports, next.imports) || curr.Line+curr.NumLineBreaks() < next.Line {
+ 		d.cursor++
+ 		return true
+ 	}
+@@ -466,8 +466,9 @@ func (d *Dispenser) isNewLine() bool {
+ 	curr := d.tokens[d.cursor]
+ 
+ 	// If the previous token is from a different file,
++	// or has a different import chain,
+ 	// we can assume it's from a different line
+-	if prev.File != curr.File {
++	if prev.File != curr.File || !slicesEqual(prev.imports, curr.imports) {
+ 		return true
+ 	}
+ 
+@@ -492,8 +493,9 @@ func (d *Dispenser) isNextOnNewLine() bool {
+ 	next := d.tokens[d.cursor+1]
+ 
+ 	// If the next token is from a different file,
++	// or has a different import chain,
+ 	// we can assume it's from a different line
+-	if curr.File != next.File {
++	if curr.File != next.File || !slicesEqual(curr.imports, next.imports) {
+ 		return true
+ 	}
+ 
+@@ -502,3 +504,16 @@ func (d *Dispenser) isNextOnNewLine() bool {
+ 	// then the next token is on a new line
+ 	return curr.Line+curr.NumLineBreaks() < next.Line
+ }
++
++
++func slicesEqual(a, b []string) bool {
++	if len(a) != len(b) {
++		return false
++	}
++	for i := range a {
++		if a[i] != b[i] {
++			return false
++		}
++	}
++	return true
++}
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

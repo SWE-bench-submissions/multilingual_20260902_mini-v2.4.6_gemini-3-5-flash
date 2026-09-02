@@ -1,0 +1,75 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/util.c b/src/util.c
+index d094b3b5..7a6b1f05 100644
+--- a/src/util.c
++++ b/src/util.c
+@@ -707,20 +707,26 @@ int fixedpoint_d2string(char *dst, size_t dstlen, double dvalue, int fractional_
+     }
+     dst[integer_digits] = '.';
+     int size = integer_digits + 1 + fractional_digits;
+-    /* fill with 0 if required until fractional_digits */
+-    for (int i = integer_digits + 1; i < fractional_digits; i++) {
++    /* fill with 0 if required until size */
++    for (int i = integer_digits + 1; i < size; i++) {
+         dst[i] = '0';
+     }
+     int next = size - 1;
+     while (value >= 100) {
+         int const i = (value % 100) * 2;
+         value /= 100;
+-        dst[next] = digitsd[i + 1];
+-        dst[next - 1] = digitsd[i];
+-        next -= 2;
+-        /* dot position */
+-        if (next == integer_digits) {
+-            next--;
++        if (next - 1 == integer_digits) {
++            dst[next] = digitsd[i + 1];
++            dst[next - 2] = digitsd[i];
++            next -= 3;
++        } else {
++            dst[next] = digitsd[i + 1];
++            dst[next - 1] = digitsd[i];
++            next -= 2;
++            /* dot position */
++            if (next == integer_digits) {
++                next--;
++            }
+         }
+     }
+ 
+@@ -729,8 +735,13 @@ int fixedpoint_d2string(char *dst, size_t dstlen, double dvalue, int fractional_
+         dst[next] = '0' + (uint32_t) value;
+     } else {
+         int i = (uint32_t) value * 2;
+-        dst[next] = digitsd[i + 1];
+-        dst[next - 1] = digitsd[i];
++        if (next - 1 == integer_digits) {
++            dst[next] = digitsd[i + 1];
++            dst[next - 2] = digitsd[i];
++        } else {
++            dst[next] = digitsd[i + 1];
++            dst[next - 1] = digitsd[i];
++        }
+     }
+     /* Null term. */
+     dst[size] = '\0';
+@@ -1309,6 +1320,18 @@ static void test_fixedpoint_d2string(void) {
+     sz = fixedpoint_d2string(buf, sizeof buf, v, 4);
+     assert(sz == 7);
+     assert(!strcmp(buf, "10.0100"));
++    v = 0.0001;
++    sz = fixedpoint_d2string(buf, sizeof buf, v, 4);
++    assert(sz == 6);
++    assert(!strcmp(buf, "0.0001"));
++    v = 0.001;
++    sz = fixedpoint_d2string(buf, sizeof buf, v, 4);
++    assert(sz == 6);
++    assert(!strcmp(buf, "0.0010"));
++    v = 10.0;
++    sz = fixedpoint_d2string(buf, sizeof buf, v, 3);
++    assert(sz == 6);
++    assert(!strcmp(buf, "10.000"));
+     /* negative tests */
+     sz = fixedpoint_d2string(buf, sizeof buf, v, 18);
+     assert(sz == 0);

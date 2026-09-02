@@ -1,0 +1,31 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/rubocop/cop/layout/leading_comment_space.rb b/lib/rubocop/cop/layout/leading_comment_space.rb
+index 068fd869f..4444e3efa 100644
+--- a/lib/rubocop/cop/layout/leading_comment_space.rb
++++ b/lib/rubocop/cop/layout/leading_comment_space.rb
+@@ -95,6 +95,7 @@ module RuboCop
+         def on_new_investigation # rubocop:disable Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
+           processed_source.comments.each do |comment|
+             next unless /\A(?!#\+\+|#--)(#+[^#\s=])/.match?(comment.text)
++            next if shebang?(comment)
+             next if comment.loc.line == 1 && allowed_on_first_line?(comment)
+             next if doxygen_comment_style?(comment)
+             next if gemfile_ruby_comment?(comment)
+@@ -116,11 +117,15 @@ module RuboCop
+         end
+ 
+         def allowed_on_first_line?(comment)
+-          shebang?(comment) || (rackup_config_file? && rackup_options?(comment))
++          rackup_config_file? && rackup_options?(comment)
+         end
+ 
+         def shebang?(comment)
+-          comment.text.start_with?('#!')
++          return false unless comment.text.start_with?('#!')
++
++          processed_source.lines[0...comment.loc.line].all? do |line|
++            line.start_with?('#!')
++          end
+         end
+ 
+         def rackup_options?(comment)

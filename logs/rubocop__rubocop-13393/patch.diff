@@ -1,0 +1,62 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/rubocop/cop/style/guard_clause.rb b/lib/rubocop/cop/style/guard_clause.rb
+index 85e1d8223..0b89558a8 100644
+--- a/lib/rubocop/cop/style/guard_clause.rb
++++ b/lib/rubocop/cop/style/guard_clause.rb
+@@ -140,9 +140,13 @@ module RuboCop
+           return if accepted_form?(node)
+ 
+           if (guard_clause = node.if_branch&.guard_clause?)
++            return if branch_references_assigned_variable?(node, node.if_branch)
++
+             kw = node.loc.keyword.source
+             guard = :if
+           elsif (guard_clause = node.else_branch&.guard_clause?)
++            return if branch_references_assigned_variable?(node, node.else_branch)
++
+             kw = node.inverse_keyword
+             guard = :else
+           else
+@@ -156,6 +160,42 @@ module RuboCop
+ 
+         private
+ 
++        def branch_references_assigned_variable?(node, branch)
++          return false unless branch
++
++          assigned_vars = assigned_variables(node.condition)
++          return false if assigned_vars.empty?
++
++          referenced_vars = referenced_variables(branch)
++          !(assigned_vars & referenced_vars).empty?
++        end
++
++        def assigned_variables(condition)
++          return [] unless condition
++
++          nodes = [condition] + condition.each_descendant.to_a
++          nodes.each_with_object([]) do |n, vars|
++            case n.type
++            when :lvasgn, :match_var
++              vars << n.children.first
++            end
++          end.uniq
++        end
++
++        def referenced_variables(branch)
++          return [] unless branch
++
++          nodes = [branch] + branch.each_descendant.to_a
++          nodes.each_with_object([]) do |n, vars|
++            case n.type
++            when :lvar
++              vars << n.children.first
++            when :send
++              vars << n.method_name if n.receiver.nil?
++            end
++          end.uniq
++        end
++
+         def check_ending_body(body)
+           return if body.nil?
+ 

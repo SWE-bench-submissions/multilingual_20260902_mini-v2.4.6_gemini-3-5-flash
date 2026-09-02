@@ -1,0 +1,121 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/jekyll/readers/data_reader.rb b/lib/jekyll/readers/data_reader.rb
+index 80b57bd6..871b1bb3 100644
+--- a/lib/jekyll/readers/data_reader.rb
++++ b/lib/jekyll/readers/data_reader.rb
+@@ -47,6 +47,7 @@ module Jekyll
+         else
+           key = sanitize_filename(File.basename(entry, ".*"))
+           data[key] = read_data_file(path)
++          site.regenerator.add_data_file(path)
+         end
+       end
+     end
+diff --git a/lib/jekyll/regenerator.rb b/lib/jekyll/regenerator.rb
+index 88c6a819..58589364 100644
+--- a/lib/jekyll/regenerator.rb
++++ b/lib/jekyll/regenerator.rb
+@@ -4,6 +4,47 @@ module Jekyll
+   class Regenerator
+     attr_reader :site, :metadata, :cache
+     attr_accessor :disabled
++    def data_files
++      @data_files ||= []
++    end
++
++    def add_data_file(path)
++      return if disabled?
++
++      data_files.push(path) unless data_files.include?(path)
++    end
++
++    def data_file_modified?
++      return false if disabled?
++
++      @data_file_modified ||= begin
++        modified = data_files.any? do |path|
++          if metadata[path]
++            !File.exist?(path) || !metadata[path]["mtime"].eql?(File.mtime(path))
++          else
++            true
++          end
++        end
++
++        unless modified
++          data_dir = site.in_source_dir(site.config["data_dir"])
++          theme_data_dir = site.theme.data_path if site.theme.respond_to?(:data_path) && site.theme.data_path
++
++          modified = metadata.keys.any? do |path|
++            next unless path.is_a?(String)
++            is_data_file = path.start_with?(data_dir) || (theme_data_dir && path.start_with?(theme_data_dir))
++            if is_data_file
++              !File.exist?(path) || !metadata[path]["mtime"].eql?(File.mtime(path))
++            else
++              false
++            end
++          end
++        end
++
++        modified
++      end
++    end
++
+     private :disabled, :disabled=
+ 
+     def initialize(site)
+@@ -67,6 +108,8 @@ module Jekyll
+     # Returns nothing
+     def clear_cache
+       @cache = {}
++      @data_file_modified = nil
++      @data_files = []
+     end
+ 
+     # Checks if the source has been modified or the
+@@ -119,6 +162,29 @@ module Jekyll
+     def write_metadata
+       unless disabled?
+         Jekyll.logger.debug "Writing Metadata:", ".jekyll-metadata"
++
++        data_files.each do |path|
++          if File.exist?(path)
++            metadata[path] = {
++              "mtime" => File.mtime(path),
++              "deps"  => [],
++            }
++          end
++        end
++
++        data_dir = site.in_source_dir(site.config["data_dir"])
++        theme_data_dir = site.theme.data_path if site.theme.respond_to?(:data_path) && site.theme.data_path
++
++        metadata.keys.each do |path|
++          next unless path.is_a?(String)
++          is_data_file = path.start_with?(data_dir) || (theme_data_dir && path.start_with?(theme_data_dir))
++          next unless is_data_file
++
++          if !data_files.include?(path) || !File.exist?(path)
++            metadata.delete(path)
++          end
++        end
++
+         File.binwrite(metadata_file, Marshal.dump(metadata))
+       end
+     end
+@@ -166,14 +232,14 @@ module Jekyll
+       document.asset_file? || document.data["regenerate"] ||
+         source_modified_or_dest_missing?(
+           site.in_source_dir(document.relative_path), document.destination(@site.dest)
+-        )
++        ) || data_file_modified?
+     end
+ 
+     def regenerate_document?(document)
+       !document.write? || document.data["regenerate"] ||
+         source_modified_or_dest_missing?(
+           document.path, document.destination(@site.dest)
+-        )
++        ) || data_file_modified?
+     end
+ 
+     def existing_file_modified?(path)

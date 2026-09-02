@@ -1,0 +1,15 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/gson/src/main/java/com/google/gson/JsonPrimitive.java b/gson/src/main/java/com/google/gson/JsonPrimitive.java
+index 66dacfe5..1deea31e 100644
+--- a/gson/src/main/java/com/google/gson/JsonPrimitive.java
++++ b/gson/src/main/java/com/google/gson/JsonPrimitive.java
+@@ -282,6 +282,9 @@ public final class JsonPrimitive extends JsonElement {
+       return other.value == null;
+     }
+     if (isIntegral(this) && isIntegral(other)) {
++      if (value instanceof BigInteger && other.value instanceof BigInteger) {
++        return value.equals(other.value);
++      }
+       return getAsNumber().longValue() == other.getAsNumber().longValue();
+     }
+     if (value instanceof Number && other.value instanceof Number) {

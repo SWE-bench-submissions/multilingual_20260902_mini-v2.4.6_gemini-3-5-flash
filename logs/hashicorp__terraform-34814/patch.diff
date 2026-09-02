@@ -1,0 +1,82 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/internal/builtin/provisioners/file/resource_provisioner.go b/internal/builtin/provisioners/file/resource_provisioner.go
+index 535a25a033..116811be40 100644
+--- a/internal/builtin/provisioners/file/resource_provisioner.go
++++ b/internal/builtin/provisioners/file/resource_provisioner.go
+@@ -9,6 +9,7 @@ import (
+ 	"fmt"
+ 	"io/ioutil"
+ 	"os"
++	"sync"
+ 
+ 	"github.com/hashicorp/terraform/internal/communicator"
+ 	"github.com/hashicorp/terraform/internal/configs/configschema"
+@@ -165,11 +166,24 @@ func copyFiles(ctx context.Context, comm communicator.Communicator, src, dst str
+ 		return err
+ 	}
+ 
+-	// disconnect when the context is canceled, which will close this after
+-	// Apply as well.
++	// disconnect when the context is canceled, or when copyFiles returns.
++	var disconnectOnce sync.Once
++	disconnect := func() {
++		disconnectOnce.Do(func() {
++			comm.Disconnect()
++		})
++	}
++	doneCh := make(chan struct{})
++	defer func() {
++		close(doneCh)
++		disconnect()
++	}()
+ 	go func() {
+-		<-ctx.Done()
+-		comm.Disconnect()
++		select {
++		case <-ctx.Done():
++			disconnect()
++		case <-doneCh:
++		}
+ 	}()
+ 
+ 	info, err := os.Stat(src)
+diff --git a/internal/builtin/provisioners/remote-exec/resource_provisioner.go b/internal/builtin/provisioners/remote-exec/resource_provisioner.go
+index 858730a54a..abdefb5597 100644
+--- a/internal/builtin/provisioners/remote-exec/resource_provisioner.go
++++ b/internal/builtin/provisioners/remote-exec/resource_provisioner.go
+@@ -13,6 +13,7 @@ import (
+ 	"log"
+ 	"os"
+ 	"strings"
++	"sync"
+ 
+ 	"github.com/hashicorp/terraform/internal/communicator"
+ 	"github.com/hashicorp/terraform/internal/communicator/remote"
+@@ -241,10 +242,24 @@ func runScripts(ctx context.Context, o provisioners.UIOutput, comm communicator.
+ 		return err
+ 	}
+ 
+-	// Wait for the context to end and then disconnect
++	// disconnect when the context is canceled, or when runScripts returns.
++	var disconnectOnce sync.Once
++	disconnect := func() {
++		disconnectOnce.Do(func() {
++			comm.Disconnect()
++		})
++	}
++	doneCh := make(chan struct{})
++	defer func() {
++		close(doneCh)
++		disconnect()
++	}()
+ 	go func() {
+-		<-ctx.Done()
+-		comm.Disconnect()
++		select {
++		case <-ctx.Done():
++			disconnect()
++		case <-doneCh:
++		}
+ 	}()
+ 
+ 	for _, script := range scripts {

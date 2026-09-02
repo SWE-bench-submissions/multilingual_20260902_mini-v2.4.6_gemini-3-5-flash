@@ -1,0 +1,48 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/main.c b/src/main.c
+index 45f61d0..686637e 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -317,7 +317,14 @@ int main(int argc, char* argv[]) {
+       if (further_args_are_strings) {
+         ARGS = jv_array_append(ARGS, jv_string(argv[i]));
+       } else if (further_args_are_json) {
+-        ARGS = jv_array_append(ARGS, jv_parse(argv[i]));
++        jv v = jv_parse(argv[i]);
++        if (!jv_is_valid(v)) {
++          jv msg = jv_invalid_get_msg(v);
++          fprintf(stderr, "%s: invalid JSON text passed to --jsonargs (%s)\n", progname, jv_string_value(msg));
++          jv_free(msg);
++          die();
++        }
++        ARGS = jv_array_append(ARGS, v);
+       } else {
+         jq_util_input_add_input(input_state, argv[i]);
+         nfiles++;
+@@ -330,7 +337,14 @@ int main(int argc, char* argv[]) {
+         if (further_args_are_strings) {
+           ARGS = jv_array_append(ARGS, jv_string(argv[i]));
+         } else if (further_args_are_json) {
+-          ARGS = jv_array_append(ARGS, jv_parse(argv[i]));
++          jv v = jv_parse(argv[i]);
++          if (!jv_is_valid(v)) {
++            jv msg = jv_invalid_get_msg(v);
++            fprintf(stderr, "%s: invalid JSON text passed to --jsonargs (%s)\n", progname, jv_string_value(msg));
++            jv_free(msg);
++            die();
++          }
++          ARGS = jv_array_append(ARGS, v);
+         } else {
+           jq_util_input_add_input(input_state, argv[i]);
+           nfiles++;
+@@ -481,7 +495,9 @@ int main(int argc, char* argv[]) {
+         if (!jv_object_has(jv_copy(program_arguments), jv_string(argv[i+1]))) {
+           jv v = jv_parse(argv[i+2]);
+           if (!jv_is_valid(v)) {
+-            fprintf(stderr, "%s: invalid JSON text passed to --argjson\n", progname);
++            jv msg = jv_invalid_get_msg(v);
++            fprintf(stderr, "%s: invalid JSON text passed to --argjson (%s)\n", progname, jv_string_value(msg));
++            jv_free(msg);
+             die();
+           }
+           program_arguments = jv_object_set(program_arguments, jv_string(argv[i+1]), v);

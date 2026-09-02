@@ -1,0 +1,56 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/core/lombok/javac/handlers/HandleUtilityClass.java b/src/core/lombok/javac/handlers/HandleUtilityClass.java
+index 716d6d63..c0dc2305 100644
+--- a/src/core/lombok/javac/handlers/HandleUtilityClass.java
++++ b/src/core/lombok/javac/handlers/HandleUtilityClass.java
+@@ -98,6 +98,7 @@ public class HandleUtilityClass extends JavacAnnotationHandler<UtilityClass> {
+ 		boolean makeConstructor = true;
+ 		
+ 		classDecl.mods.flags |= Flags.FINAL;
++		if (classDecl.sym != null) classDecl.sym.flags_field |= Flags.FINAL;
+ 		
+ 		boolean markStatic = true;
+ 		
+@@ -107,7 +108,15 @@ public class HandleUtilityClass extends JavacAnnotationHandler<UtilityClass> {
+ 			if ((typeDecl.mods.flags & (Flags.INTERFACE | Flags.ANNOTATION)) != 0) markStatic = false;
+ 		}
+ 		
+-		if (markStatic) classDecl.mods.flags |= Flags.STATIC;
++		if (markStatic) {
++			classDecl.mods.flags |= Flags.STATIC;
++			if (classDecl.sym != null) {
++				classDecl.sym.flags_field |= Flags.STATIC;
++				if (classDecl.sym.type instanceof ClassType) {
++					((ClassType) classDecl.sym.type).setEnclosingType(Type.noType);
++				}
++			}
++		}
+ 		
+ 		for (JavacNode element : typeNode.down()) {
+ 			if (element.getKind() == Kind.FIELD) {
+@@ -128,8 +137,11 @@ public class HandleUtilityClass extends JavacAnnotationHandler<UtilityClass> {
+ 				JCClassDecl innerClassDecl = (JCClassDecl) element.get();
+ 				innerClassDecl.mods.flags |= Flags.STATIC;
+ 				ClassSymbol innerClassSymbol = innerClassDecl.sym;
+-				if (innerClassSymbol != null && innerClassSymbol.type instanceof ClassType) {
+-					((ClassType) innerClassSymbol.type).setEnclosingType(Type.noType);
++				if (innerClassSymbol != null) {
++					innerClassSymbol.flags_field |= Flags.STATIC;
++					if (innerClassSymbol.type instanceof ClassType) {
++						((ClassType) innerClassSymbol.type).setEnclosingType(Type.noType);
++					}
+ 				}
+ 			}
+ 		}
+diff --git a/src/stubs/com/sun/tools/javac/code/Symbol.java b/src/stubs/com/sun/tools/javac/code/Symbol.java
+index f389f1a8..77951971 100644
+--- a/src/stubs/com/sun/tools/javac/code/Symbol.java
++++ b/src/stubs/com/sun/tools/javac/code/Symbol.java
+@@ -25,6 +25,7 @@ public abstract class Symbol implements Element {
+ 	public Type type;
+ 	public Name name;
+ 	public Symbol owner;
++	public long flags_field;
+ 
+ 	public long flags() { return 0; }
+ 	public boolean isStatic() { return false; }

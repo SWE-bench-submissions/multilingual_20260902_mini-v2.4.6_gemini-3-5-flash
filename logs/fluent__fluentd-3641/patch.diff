@@ -1,0 +1,20 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fluent/rpc.rb b/lib/fluent/rpc.rb
+index 53b899ad..e3eeb64b 100644
+--- a/lib/fluent/rpc.rb
++++ b/lib/fluent/rpc.rb
+@@ -20,7 +20,13 @@ module Fluent
+   module RPC
+     class Server
+       def initialize(endpoint, log)
+-        bind, port = endpoint.split(':')
++        if endpoint.include?(':')
++          bind, _, port = endpoint.rpartition(':')
++          bind = bind[1...-1] if bind.start_with?('[') && bind.end_with?(']')
++        else
++          bind = endpoint
++          port = nil
++        end
+         @bind = bind
+         @port = port
+         @log = log

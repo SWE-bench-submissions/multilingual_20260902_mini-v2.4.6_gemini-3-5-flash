@@ -1,0 +1,111 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/core/lombok/eclipse/EclipseNode.java b/src/core/lombok/eclipse/EclipseNode.java
+index 4950aeef..4c5e5b66 100644
+--- a/src/core/lombok/eclipse/EclipseNode.java
++++ b/src/core/lombok/eclipse/EclipseNode.java
+@@ -217,14 +217,14 @@ public class EclipseNode extends lombok.core.LombokNode<EclipseAST, EclipseNode,
+ 		if (node instanceof TypeDeclaration) {
+ 			TypeDeclaration t = (TypeDeclaration) node;
+ 			int f = t.modifiers;
+-			if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum) & f) != 0) return true;
++			if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum | lombok.eclipse.Eclipse.AccRecord) & f) != 0) return true;
+ 			
+ 			EclipseNode directUp = directUp();
+ 			if (directUp == null || directUp.getKind() == Kind.COMPILATION_UNIT) return true;
+ 			if (!(directUp.get() instanceof TypeDeclaration)) return false;
+ 			TypeDeclaration p = (TypeDeclaration) directUp.get();
+ 			f = p.modifiers;
+-			if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum) & f) != 0) return true;
++			if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum | lombok.eclipse.Eclipse.AccRecord) & f) != 0) return true;
+ 		}
+ 		
+ 		if (node instanceof FieldDeclaration) {
+@@ -248,7 +248,7 @@ public class EclipseNode extends lombok.core.LombokNode<EclipseAST, EclipseNode,
+ 			if (directUp != null && directUp.get() instanceof TypeDeclaration) {
+ 				TypeDeclaration p = (TypeDeclaration) directUp.get();
+ 				int f = p.modifiers;
+-				if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum) & f) != 0) return true;
++				if (((ClassFileConstants.AccInterface | ClassFileConstants.AccEnum | lombok.eclipse.Eclipse.AccRecord) & f) != 0) return true;
+ 			}
+ 		}
+ 		
+diff --git a/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java b/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
+index a6df2e12..914eecb3 100644
+--- a/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
++++ b/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
+@@ -941,7 +941,7 @@ public class EclipseHandlerUtil {
+ 		return new ParameterizedQualifiedTypeReference(tn, rr, 0, ps);
+ 	}
+ 	
+-	private static final int MODIFIERS_INDICATING_STATIC = ClassFileConstants.AccInterface | ClassFileConstants.AccStatic | ClassFileConstants.AccEnum;
++	private static final int MODIFIERS_INDICATING_STATIC = ClassFileConstants.AccInterface | ClassFileConstants.AccStatic | ClassFileConstants.AccEnum | AccRecord;
+ 	
+ 	/**
+ 	 * This class will add type params to fully qualified chain of type references for inner types, such as {@code GrandParent.Parent.Child}; this is needed only as long as the chain does not involve static.
+@@ -952,7 +952,7 @@ public class EclipseHandlerUtil {
+ 		if (idx < 0 || node == null || !(node.get() instanceof TypeDeclaration)) return false;
+ 		boolean filled = false;
+ 		TypeDeclaration td = (TypeDeclaration) node.get();
+-		if (0 != (td.modifiers & (ClassFileConstants.AccInterface | ClassFileConstants.AccEnum))) {
++		if (0 != (td.modifiers & (ClassFileConstants.AccInterface | ClassFileConstants.AccEnum | AccRecord))) {
+ 			// any class defs inside an enum or interface are static, even if not marked as such.
+ 			return false;
+ 		}
+diff --git a/src/core/lombok/javac/JavacNode.java b/src/core/lombok/javac/JavacNode.java
+index fca0d0d1..f8439c2c 100644
+--- a/src/core/lombok/javac/JavacNode.java
++++ b/src/core/lombok/javac/JavacNode.java
+@@ -288,13 +288,13 @@ public class JavacNode extends lombok.core.LombokNode<JavacAST, JavacNode, JCTre
+ 		if (node instanceof JCClassDecl) {
+ 			JCClassDecl t = (JCClassDecl) node;
+ 			long f = t.mods.flags;
+-			if (((Flags.INTERFACE | Flags.ENUM) & f) != 0) return true;
++			if (((Flags.INTERFACE | Flags.ENUM | lombok.javac.Javac.RECORD) & f) != 0) return true;
+ 			JavacNode directUp = directUp();
+ 			if (directUp == null || directUp.getKind() == Kind.COMPILATION_UNIT) return true;
+ 			if (!(directUp.get() instanceof JCClassDecl)) return false;
+ 			JCClassDecl p = (JCClassDecl) directUp.get();
+ 			f = p.mods.flags;
+-			if (((Flags.INTERFACE | Flags.ENUM) & f) != 0) return true;
++			if (((Flags.INTERFACE | Flags.ENUM | lombok.javac.Javac.RECORD) & f) != 0) return true;
+ 		}
+ 		
+ 		if (node instanceof JCVariableDecl) {
+@@ -317,7 +317,7 @@ public class JavacNode extends lombok.core.LombokNode<JavacAST, JavacNode, JCTre
+ 			if (directUp != null && directUp.get() instanceof JCClassDecl) {
+ 				JCClassDecl p = (JCClassDecl) directUp.get();
+ 				long f = p.mods.flags;
+-				if (((Flags.INTERFACE | Flags.ENUM) & f) != 0) return true;
++				if (((Flags.INTERFACE | Flags.ENUM | lombok.javac.Javac.RECORD) & f) != 0) return true;
+ 			}
+ 			
+ 		}
+diff --git a/src/core/lombok/javac/handlers/JavacHandlerUtil.java b/src/core/lombok/javac/handlers/JavacHandlerUtil.java
+index a252a726..a6fef189 100644
+--- a/src/core/lombok/javac/handlers/JavacHandlerUtil.java
++++ b/src/core/lombok/javac/handlers/JavacHandlerUtil.java
+@@ -2033,13 +2033,13 @@ public class JavacHandlerUtil {
+ 	
+ 	public static JCExpression namePlusTypeParamsToTypeReference(JavacTreeMaker maker, JavacNode type, List<JCTypeParameter> params) {
+ 		JCClassDecl td = (JCClassDecl) type.get();
+-		boolean instance = (td.mods.flags & Flags.STATIC) == 0;
++		boolean instance = (td.mods.flags & (Flags.STATIC | Flags.INTERFACE | Flags.ENUM | RECORD)) == 0;
+ 		return namePlusTypeParamsToTypeReference(maker, type.up(), td.name, instance, params, List.<JCAnnotation>nil());
+ 	}
+ 	
+ 	public static JCExpression namePlusTypeParamsToTypeReference(JavacTreeMaker maker, JavacNode type, List<JCTypeParameter> params, List<JCAnnotation> annotations) {
+ 		JCClassDecl td = (JCClassDecl) type.get();
+-		boolean instance = (td.mods.flags & Flags.STATIC) == 0;
++		boolean instance = (td.mods.flags & (Flags.STATIC | Flags.INTERFACE | Flags.ENUM | RECORD)) == 0;
+ 		return namePlusTypeParamsToTypeReference(maker, type.up(), td.name, instance, params, annotations);
+ 	}
+ 	
+@@ -2051,7 +2051,7 @@ public class JavacHandlerUtil {
+ 		JCExpression r = null;
+ 		if (parentType != null && parentType.getKind() == Kind.TYPE && !parentType.getName().isEmpty()) {
+ 			JCClassDecl td = (JCClassDecl) parentType.get();
+-			boolean outerInstance = instance && ((td.mods.flags & Flags.STATIC) == 0);
++			boolean outerInstance = instance && ((td.mods.flags & (Flags.STATIC | Flags.INTERFACE | Flags.ENUM | RECORD)) == 0);
+ 			List<JCTypeParameter> outerParams = instance ? td.typarams : List.<JCTypeParameter>nil();
+ 			r = namePlusTypeParamsToTypeReference(maker, parentType.up(), td.name, outerInstance, outerParams, List.<JCAnnotation>nil());
+ 		}

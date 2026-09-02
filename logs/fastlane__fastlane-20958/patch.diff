@@ -1,0 +1,31 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/fastlane/lib/fastlane/fast_file.rb b/fastlane/lib/fastlane/fast_file.rb
+index 3a65ed8bb..825c8a1b6 100644
+--- a/fastlane/lib/fastlane/fast_file.rb
++++ b/fastlane/lib/fastlane/fast_file.rb
+@@ -345,14 +345,18 @@ module Fastlane
+               Actions.sh("cd #{clone_folder.shellescape} && git fetch --all --quiet && git checkout #{checkout_param.shellescape} #{checkout_path} && git reset --hard && git rebase")
+             end
+           else
+-            begin
+-              # https://stackoverflow.com/a/1593574/865175
+-              current_tag = Actions.sh("cd #{clone_folder.shellescape} && git describe --exact-match --tags HEAD").strip
+-            rescue
+-              current_tag = nil
+-            end
++            if is_eligible_for_caching
++              begin
++                # https://stackoverflow.com/a/1593574/865175
++                current_tag = Actions.sh("cd #{clone_folder.shellescape} && git describe --exact-match --tags HEAD").strip
++              rescue
++                current_tag = nil
++              end
+ 
+-            if !version.nil? && current_tag != version
++              if !version.nil? && current_tag != version
++                Actions.sh("cd #{clone_folder.shellescape} && git checkout #{checkout_param.shellescape} #{checkout_path}")
++              end
++            else
+               Actions.sh("cd #{clone_folder.shellescape} && git checkout #{checkout_param.shellescape} #{checkout_path}")
+             end
+           end

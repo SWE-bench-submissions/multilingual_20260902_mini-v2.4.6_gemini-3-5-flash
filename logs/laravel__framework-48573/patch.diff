@@ -1,0 +1,40 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Illuminate/Cache/ArrayStore.php b/src/Illuminate/Cache/ArrayStore.php
+index 22b42ba5f1..80a297c375 100644
+--- a/src/Illuminate/Cache/ArrayStore.php
++++ b/src/Illuminate/Cache/ArrayStore.php
+@@ -57,7 +57,7 @@ public function get($key)
+ 
+         $expiresAt = $item['expiresAt'] ?? 0;
+ 
+-        if ($expiresAt !== 0 && $this->currentTime() > $expiresAt) {
++        if ($expiresAt !== 0 && $this->currentTime() >= $expiresAt) {
+             $this->forget($key);
+ 
+             return;
+@@ -177,7 +177,7 @@ public function getPrefix()
+      */
+     protected function calculateExpiration($seconds)
+     {
+-        return $this->toTimestamp($seconds);
++        return $seconds > 0 ? $this->currentTime() + $seconds : 0;
+     }
+ 
+     /**
+@@ -191,6 +191,16 @@ protected function toTimestamp($seconds)
+         return $seconds > 0 ? $this->availableAt($seconds) : 0;
+     }
+ 
++    /**
++     * Get the current system time.
++     *
++     * @return float
++     */
++    protected function currentTime()
++    {
++        return \Illuminate\Support\Carbon::now()->getPreciseTimestamp(6) / 1000000;
++    }
++
+     /**
+      * Get a lock instance.
+      *

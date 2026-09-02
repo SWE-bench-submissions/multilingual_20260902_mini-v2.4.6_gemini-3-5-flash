@@ -1,0 +1,100 @@
+diff --git a/include/fmt/base.h b/include/fmt/base.h
+index 9bbf88fd..9e5f26be 100644
+--- a/include/fmt/base.h
++++ b/include/fmt/base.h
+@@ -2521,6 +2521,12 @@ FMT_CONSTEXPR auto parse_format_specs(const Char* begin, const Char* end,
+     case 'p':
+       return parse_presentation_type(pres::pointer, pointer_set | cstring_set);
+     case '?':
++      if (begin + 1 != end && begin[1] == 's') {
++        auto res = parse_presentation_type(pres::debug,
++                                           char_set | string_set | cstring_set);
++        ++begin;
++        return res + 1;
++      }
+       return parse_presentation_type(pres::debug,
+                                      char_set | string_set | cstring_set);
+     case '}':
+diff --git a/include/fmt/ranges.h b/include/fmt/ranges.h
+index 03eb5184..f2b4d0e7 100644
+--- a/include/fmt/ranges.h
++++ b/include/fmt/ranges.h
+@@ -10,6 +10,7 @@
+ 
+ #include <initializer_list>
+ #include <iterator>
++#include <string>
+ #include <tuple>
+ #include <type_traits>
+ 
+@@ -459,6 +460,22 @@ struct range_format_kind_
+                              : is_set<T>::value ? range_format::set
+                                                 : range_format::sequence> {};
+ 
++template <typename Char, typename R, typename FormatContext, typename Formatter>
++auto format_string_range(R&& range, FormatContext& ctx, const Formatter& string_formatter,
++                         std::true_type) -> decltype(ctx.out()) {
++  auto s = std::basic_string<Char>();
++  for (auto&& c : range) {
++    s.push_back(c);
++  }
++  return string_formatter.format(basic_string_view<Char>(s), ctx);
++}
++
++template <typename Char, typename R, typename FormatContext, typename Formatter>
++auto format_string_range(R&&, FormatContext& ctx, const Formatter&,
++                         std::false_type) -> decltype(ctx.out()) {
++  return ctx.out();
++}
++
+ template <range_format K, typename R, typename Char, typename Enable = void>
+ struct range_default_formatter;
+ 
+@@ -473,6 +490,13 @@ struct range_default_formatter<
+   using range_type = detail::maybe_const_range<R>;
+   range_formatter<detail::uncvref_type<range_type>, Char> underlying_;
+ 
++  using element_type = detail::uncvref_type<range_type>;
++  static constexpr bool is_char_range =
++      (K == range_format::sequence) && is_char<element_type>::value;
++
++  range_format format_ = K;
++  formatter<basic_string_view<Char>, Char> string_formatter_;
++
+   FMT_CONSTEXPR range_default_formatter() { init(range_format_constant<K>()); }
+ 
+   FMT_CONSTEXPR void init(range_format_constant<range_format::set>) {
+@@ -492,12 +516,32 @@ struct range_default_formatter<
+ 
+   template <typename ParseContext>
+   FMT_CONSTEXPR auto parse(ParseContext& ctx) -> decltype(ctx.begin()) {
++    auto spec_end = ctx.begin();
++    while (spec_end != ctx.end() && *spec_end != '}' && *spec_end != ':') {
++      ++spec_end;
++    }
++    if (is_char_range && spec_end != ctx.begin()) {
++      if (spec_end[-1] == 's') {
++        if (spec_end - ctx.begin() >= 2 && spec_end[-2] == '?') {
++          format_ = range_format::debug_string;
++        } else {
++          format_ = range_format::string;
++        }
++        return string_formatter_.parse(ctx);
++      }
++    }
+     return underlying_.parse(ctx);
+   }
+ 
+   template <typename FormatContext>
+   auto format(range_type& range, FormatContext& ctx) const
+       -> decltype(ctx.out()) {
++    if (format_ == range_format::string ||
++        format_ == range_format::debug_string) {
++      return format_string_range<Char>(
++          range, ctx, string_formatter_,
++          std::integral_constant<bool, is_char_range>());
++    }
+     return underlying_.format(range, ctx);
+   }
+ };
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

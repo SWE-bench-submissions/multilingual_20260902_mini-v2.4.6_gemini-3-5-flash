@@ -1,0 +1,60 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/internal/terraform/context_validate.go b/internal/terraform/context_validate.go
+index 025e2ea827..2dba1cf39d 100644
+--- a/internal/terraform/context_validate.go
++++ b/internal/terraform/context_validate.go
+@@ -103,6 +103,7 @@ func (c *Context) Validate(config *configs.Config, opts *ValidateOpts) tfdiags.D
+ 		RootVariableValues:      varValues,
+ 		Operation:               walkValidate,
+ 		ExternalProviderConfigs: opts.ExternalProviders,
++		ImportTargets:           c.findImportTargets(config),
+ 	}).Build(addrs.RootModuleInstance)
+ 	diags = diags.Append(moreDiags)
+ 	if moreDiags.HasErrors() {
+diff --git a/internal/terraform/node_resource_validate.go b/internal/terraform/node_resource_validate.go
+index 995670f2e0..878d237ccb 100644
+--- a/internal/terraform/node_resource_validate.go
++++ b/internal/terraform/node_resource_validate.go
+@@ -52,6 +52,8 @@ func (n *NodeValidatableResource) Execute(ctx EvalContext, op walkOperation) (di
+ 
+ 	diags = diags.Append(n.validateResource(ctx))
+ 
++	diags = diags.Append(n.validateImports(ctx))
++
+ 	diags = diags.Append(n.validateCheckRules(ctx, n.Config))
+ 
+ 	if managed := n.Config.Managed; managed != nil {
+@@ -619,3 +621,33 @@ func validateResourceForbiddenEphemeralValues(ctx EvalContext, value cty.Value,
+ 	}
+ 	return diags
+ }
++
++func (n *NodeValidatableResource) validateImports(ctx EvalContext) tfdiags.Diagnostics {
++	var diags tfdiags.Diagnostics
++
++	for _, imp := range n.importTargets {
++		if imp.Config != nil {
++			// Validate for_each expression first if present
++			if imp.Config.ForEach != nil {
++				forEachDiags := newForEachEvaluator(imp.Config.ForEach, ctx, false).ValidateResourceValue()
++				diags = diags.Append(forEachDiags)
++			}
++
++			// Validate ID expression
++			target := n.ResourceAddr().Resource.Absolute(ctx.Path()).Instance(addrs.NoKey)
++			keyData := EvalDataForNoInstanceKey
++
++			if imp.Config.ForEach != nil {
++				keyData = InstanceKeyEvalData{
++					EachKey:   cty.UnknownVal(cty.String),
++					EachValue: cty.UnknownVal(cty.DynamicPseudoType),
++				}
++			}
++
++			_, evalDiags := evaluateImportIdExpression(imp.Config.ID, target, ctx, keyData, true)
++			diags = diags.Append(evalDiags)
++		}
++	}
++
++	return diags
++}

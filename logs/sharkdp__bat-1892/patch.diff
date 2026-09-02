@@ -1,0 +1,172 @@
+diff --git a/src/assets.rs b/src/assets.rs
+index e299d02..b1ecb83 100644
+--- a/src/assets.rs
++++ b/src/assets.rs
+@@ -195,7 +195,7 @@ impl HighlightingAssets {
+ 
+         let file_name = path.file_name().unwrap_or_default();
+ 
+-        match (self.get_syntax_for_file_name(file_name)?, syntax_match) {
++        match (self.get_syntax_for_file_name(file_name, mapping)?, syntax_match) {
+             (Some(syntax), _) => Ok(syntax),
+ 
+             (_, Some(MappingTarget::MapExtensionToUnknown)) => {
+@@ -203,7 +203,7 @@ impl HighlightingAssets {
+             }
+ 
+             _ => self
+-                .get_syntax_for_file_extension(file_name)?
++                .get_syntax_for_file_extension(file_name, mapping)?
+                 .ok_or_else(|| Error::UndetectedSyntax(path.to_string_lossy().into())),
+         }
+     }
+@@ -277,11 +277,15 @@ impl HighlightingAssets {
+             .map(|syntax| SyntaxReferenceInSet { syntax, syntax_set }))
+     }
+ 
+-    fn get_syntax_for_file_name(&self, file_name: &OsStr) -> Result<Option<SyntaxReferenceInSet>> {
++    fn get_syntax_for_file_name(
++        &self,
++        file_name: &OsStr,
++        mapping: &SyntaxMapping,
++    ) -> Result<Option<SyntaxReferenceInSet>> {
+         let mut syntax = self.find_syntax_by_extension(Some(file_name))?;
+         if syntax.is_none() {
+-            syntax = try_with_stripped_suffix(file_name, |stripped_file_name| {
+-                self.get_syntax_for_file_name(stripped_file_name) // Note: recursion
++            syntax = try_with_stripped_suffix(file_name, mapping.ignored_suffixes(), |stripped_file_name| {
++                self.get_syntax_for_file_name(stripped_file_name, mapping) // Note: recursion
+             })?;
+         }
+         Ok(syntax)
+@@ -290,11 +294,12 @@ impl HighlightingAssets {
+     fn get_syntax_for_file_extension(
+         &self,
+         file_name: &OsStr,
++        mapping: &SyntaxMapping,
+     ) -> Result<Option<SyntaxReferenceInSet>> {
+         let mut syntax = self.find_syntax_by_extension(Path::new(file_name).extension())?;
+         if syntax.is_none() {
+-            syntax = try_with_stripped_suffix(file_name, |stripped_file_name| {
+-                self.get_syntax_for_file_extension(stripped_file_name) // Note: recursion
++            syntax = try_with_stripped_suffix(file_name, mapping.ignored_suffixes(), |stripped_file_name| {
++                self.get_syntax_for_file_extension(stripped_file_name, mapping) // Note: recursion
+             })?;
+         }
+         Ok(syntax)
+@@ -639,4 +644,21 @@ mod tests {
+             "SSH Config"
+         );
+     }
++
++    #[test]
++    fn syntax_detection_with_ignored_suffix() {
++        let mut test = SyntaxDetectionTest::new();
++
++        // Built-in ignored suffix
++        assert_eq!(test.syntax_for_file("test.rs.bak"), "Rust");
++
++        // Custom ignored suffix
++        assert_eq!(test.syntax_for_file("test.rs.example"), "!no syntax!"); // By default, not Rust
++        test.syntax_mapping.insert_ignored_suffix(".example".to_owned());
++        assert_eq!(test.syntax_for_file("test.rs.example"), "Rust");
++
++        // Multiple custom ignored suffixes
++        test.syntax_mapping.insert_ignored_suffix(".production".to_owned());
++        assert_eq!(test.syntax_for_file("test.rs.production"), "Rust");
++    }
+ }
+diff --git a/src/assets/ignored_suffixes.rs b/src/assets/ignored_suffixes.rs
+index f653e3a..5446716 100644
+--- a/src/assets/ignored_suffixes.rs
++++ b/src/assets/ignored_suffixes.rs
+@@ -25,13 +25,17 @@ const IGNORED_SUFFIXES: [&str; 13] = [
+ 
+ /// If we find an ignored suffix on the file name, e.g. '~', we strip it and
+ /// then try again without it.
+-pub fn try_with_stripped_suffix<T, F>(file_name: &OsStr, func: F) -> Result<Option<T>>
++pub fn try_with_stripped_suffix<T, F>(
++    file_name: &OsStr,
++    custom_suffixes: &[String],
++    func: F,
++) -> Result<Option<T>>
+ where
+     F: Fn(&OsStr) -> Result<Option<T>>,
+ {
+     let mut from_stripped = None;
+     if let Some(file_str) = Path::new(file_name).to_str() {
+-        for suffix in &IGNORED_SUFFIXES {
++        for suffix in IGNORED_SUFFIXES.iter().cloned().chain(custom_suffixes.iter().map(|s| s.as_str())) {
+             if let Some(stripped_filename) = file_str.strip_suffix(suffix) {
+                 from_stripped = func(OsStr::new(stripped_filename))?;
+                 break;
+diff --git a/src/bin/bat/app.rs b/src/bin/bat/app.rs
+index df89915..88dfb62 100644
+--- a/src/bin/bat/app.rs
++++ b/src/bin/bat/app.rs
+@@ -119,6 +119,12 @@ impl App {
+             }
+         }
+ 
++        if let Some(values) = self.matches.values_of("ignored-suffix") {
++            for suffix in values {
++                syntax_mapping.insert_ignored_suffix(suffix.to_owned());
++            }
++        }
++
+         let maybe_term_width = self.matches.value_of("terminal-width").and_then(|w| {
+             if w.starts_with('+') || w.starts_with('-') {
+                 // Treat argument as a delta to the current terminal width
+diff --git a/src/bin/bat/clap_app.rs b/src/bin/bat/clap_app.rs
+index dc74e57..cef45c6 100644
+--- a/src/bin/bat/clap_app.rs
++++ b/src/bin/bat/clap_app.rs
+@@ -332,6 +332,20 @@ pub fn build_app(interactive_output: bool) -> ClapApp<'static, 'static> {
+                     Example: '--pager \"less -RF\"'."
+                 ),
+         )
++        .arg(
++            Arg::with_name("ignored-suffix")
++                .long("ignored-suffix")
++                .multiple(true)
++                .takes_value(true)
++                .number_of_values(1)
++                .value_name("suffix")
++                .help("Ignore the specified file name suffix.")
++                .long_help(
++                    "Ignore the specified file name suffix. For example, to ignore \
++                     the suffix '.example' when selecting a syntax, use --ignored-suffix '.example'.",
++                )
++                .takes_value(true),
++        )
+         .arg(
+             Arg::with_name("map-syntax")
+                 .short("m")
+diff --git a/src/syntax_mapping.rs b/src/syntax_mapping.rs
+index 8b105df..4d2617e 100644
+--- a/src/syntax_mapping.rs
++++ b/src/syntax_mapping.rs
+@@ -26,6 +26,7 @@ pub enum MappingTarget<'a> {
+ #[derive(Debug, Clone, Default)]
+ pub struct SyntaxMapping<'a> {
+     mappings: Vec<(GlobMatcher, MappingTarget<'a>)>,
++    ignored_suffixes: Vec<String>,
+ }
+ 
+ impl<'a> SyntaxMapping<'a> {
+@@ -158,6 +159,14 @@ impl<'a> SyntaxMapping<'a> {
+         &self.mappings
+     }
+ 
++    pub fn insert_ignored_suffix(&mut self, suffix: String) {
++        self.ignored_suffixes.push(suffix);
++    }
++
++    pub fn ignored_suffixes(&self) -> &[String] {
++        &self.ignored_suffixes
++    }
++
+     pub(crate) fn get_syntax_for(&self, path: impl AsRef<Path>) -> Option<MappingTarget<'a>> {
+         let candidate = Candidate::new(&path);
+         let candidate_filename = path.as_ref().file_name().map(Candidate::new);
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

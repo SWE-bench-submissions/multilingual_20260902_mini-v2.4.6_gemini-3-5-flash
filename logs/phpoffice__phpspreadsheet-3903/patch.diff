@@ -1,0 +1,17 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/PhpSpreadsheet/Style/NumberFormat/BaseFormatter.php b/src/PhpSpreadsheet/Style/NumberFormat/BaseFormatter.php
+index d6f373d0..2f8c39ce 100644
+--- a/src/PhpSpreadsheet/Style/NumberFormat/BaseFormatter.php
++++ b/src/PhpSpreadsheet/Style/NumberFormat/BaseFormatter.php
+@@ -16,10 +16,7 @@ abstract class BaseFormatter
+     {
+         $thousandsSeparator = StringHelper::getThousandsSeparator();
+         $decimalSeparator = StringHelper::getDecimalSeparator();
+-        if ($thousandsSeparator !== ',' || $decimalSeparator !== '.') {
+-            $value = str_replace(['.', ',', "\u{fffd}"], ["\u{fffd}", '.', ','], $value);
+-        }
+ 
+-        return $value;
++        return strtr($value, ['.' => $decimalSeparator, ',' => $thousandsSeparator]);
+     }
+ }

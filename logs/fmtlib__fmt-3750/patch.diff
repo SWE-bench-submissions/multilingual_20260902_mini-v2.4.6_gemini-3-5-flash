@@ -1,0 +1,16 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/include/fmt/format.h b/include/fmt/format.h
+index 79bf5256..c183aa02 100644
+--- a/include/fmt/format.h
++++ b/include/fmt/format.h
+@@ -2178,6 +2178,10 @@ template <typename Char = char> struct loc_writer {
+ 
+   template <typename T, FMT_ENABLE_IF(is_integer<T>::value)>
+   auto operator()(T value) -> bool {
++    if (specs.type != presentation_type::none &&
++        specs.type != presentation_type::dec) {
++      return false;
++    }
+     auto arg = make_write_int_arg(value, specs.sign);
+     write_int(out, static_cast<uint64_or_128_t<T>>(arg.abs_value), arg.prefix,
+               specs, digit_grouping<Char>(grouping, sep));

@@ -1,0 +1,16 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/render.js b/src/render.js
+index 1ee326bc..49396764 100644
+--- a/src/render.js
++++ b/src/render.js
+@@ -31,6 +31,10 @@ export function render(vnode, parentDom, replaceNode) {
+ 	vnode = ((!isHydrating && replaceNode) || parentDom)._children =
+ 		createElement(Fragment, null, [vnode]);
+ 
++	if (oldVNode && oldVNode._mask) {
++		vnode._mask = oldVNode._mask;
++	}
++
+ 	// List of effects that need to be called after diffing.
+ 	let commitQueue = [],
+ 		refQueue = [];

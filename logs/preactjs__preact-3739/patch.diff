@@ -1,0 +1,22 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/hooks/src/index.js b/hooks/src/index.js
+index d51517f9..bc6ed169 100644
+--- a/hooks/src/index.js
++++ b/hooks/src/index.js
+@@ -233,11 +233,11 @@ export function useReducer(reducer, initialState, init) {
+ 					}
+ 				});
+ 
+-				return shouldUpdate
+-					? prevScu
+-						? prevScu.call(this, p, s, c)
+-						: true
+-					: false;
++				if (shouldUpdate || this.props !== p) {
++					return prevScu ? prevScu.call(this, p, s, c) : true;
++				}
++
++				return false;
+ 			};
+ 		}
+ 	}

@@ -1,0 +1,78 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/PhpSpreadsheet/Reader/Ods/FormulaTranslator.php b/src/PhpSpreadsheet/Reader/Ods/FormulaTranslator.php
+index 27862d7a5..e70f2aa2b 100644
+--- a/src/PhpSpreadsheet/Reader/Ods/FormulaTranslator.php
++++ b/src/PhpSpreadsheet/Reader/Ods/FormulaTranslator.php
+@@ -10,26 +10,32 @@ class FormulaTranslator
+     {
+         $excelAddress = $openOfficeAddress;
+ 
+-        // Cell range 3-d reference
+-        // As we don't support 3-d ranges, we're just going to take a quick and dirty approach
+-        //  and assume that the second worksheet reference is the same as the first
+-        $excelAddress = (string) preg_replace(
+-            [
+-                '/\$?([^\.]+)\.([^\.]+):\$?([^\.]+)\.([^\.]+)/miu',
+-                '/\$?([^\.]+)\.([^\.]+):\.([^\.]+)/miu', // Cell range reference in another sheet
+-                '/\$?([^\.]+)\.([^\.]+)/miu', // Cell reference in another sheet
+-                '/\.([^\.]+):\.([^\.]+)/miu', // Cell range reference
+-                '/\.([^\.]+)/miu', // Simple cell reference
+-            ],
+-            [
+-                '$1!$2:$4',
+-                '$1!$2:$3',
+-                '$1!$2',
+-                '$1:$2',
+-                '$1',
+-            ],
+-            $excelAddress
+-        );
++        $sheet_pattern = '(\'[^\']+\'|[^\'!\\.:\\s\\[\\]\\\\/\\?\\*]+)';
++        $cell_pattern = '([a-z\\d\\$]+)';
++
++        $patterns = [
++            '~\$?' . $sheet_pattern . '\.' . $cell_pattern . ':\$?' . $sheet_pattern . '\.' . $cell_pattern . '~miu',
++            '~\$?' . $sheet_pattern . '\.' . $cell_pattern . ':\.' . $cell_pattern . '~miu', // Cell range reference in another sheet
++            '~\$?' . $sheet_pattern . '\.' . $cell_pattern . '~miu', // Cell reference in another sheet
++            '~\.' . $cell_pattern . ':\.' . $cell_pattern . '~miu', // Cell range reference
++            '~\.' . $cell_pattern . '~miu', // Simple cell reference
++        ];
++
++        $replacements = [
++            '$1!$2:$4',
++            '$1!$2:$3',
++            '$1!$2',
++            '$1:$2',
++            '$1',
++        ];
++
++        foreach ($patterns as $i => $pattern) {
++            $replaced = preg_replace($pattern, $replacements[$i], $excelAddress);
++            if ($replaced !== null && $replaced !== $excelAddress) {
++                $excelAddress = $replaced;
++                break;
++            }
++        }
+ 
+         return $excelAddress;
+     }
+@@ -46,12 +52,15 @@ class FormulaTranslator
+             //      so that conversion isn't done in string values
+             $tKey = $tKey === false;
+             if ($tKey) {
++                $sheet_pattern = '(\'[^\']+\'|[^\'!\\.:\\s\\[\\]\\\\/\\?\\*]+)';
++                $cell_pattern = '([a-z\\d\\$]+)';
++
+                 $value = (string) preg_replace(
+                     [
+-                        '/\[\$?([^\.]+)\.([^\.]+):\.([^\.]+)\]/miu', // Cell range reference in another sheet
+-                        '/\[\$?([^\.]+)\.([^\.]+)\]/miu', // Cell reference in another sheet
+-                        '/\[\.([^\.]+):\.([^\.]+)\]/miu', // Cell range reference
+-                        '/\[\.([^\.]+)\]/miu', // Simple cell reference
++                        '~\\[\\$?' . $sheet_pattern . '\\.' . $cell_pattern . ':\\.' . $cell_pattern . '\\]~miu', // Cell range reference in another sheet
++                        '~\\[\\$?' . $sheet_pattern . '\\.' . $cell_pattern . '\\]~miu', // Cell reference in another sheet
++                        '~\\[\\.' . $cell_pattern . ':\\.' . $cell_pattern . '\\]~miu', // Cell range reference
++                        '~\\[\\.' . $cell_pattern . '\\]~miu', // Simple cell reference
+                     ],
+                     [
+                         '$1!$2:$3',

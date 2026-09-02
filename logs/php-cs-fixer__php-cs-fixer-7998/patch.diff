@@ -1,0 +1,103 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Fixer/Casing/ConstantCaseFixer.php b/src/Fixer/Casing/ConstantCaseFixer.php
+index 14501aaf4..26cdb9430 100644
+--- a/src/Fixer/Casing/ConstantCaseFixer.php
++++ b/src/Fixer/Casing/ConstantCaseFixer.php
+@@ -88,6 +88,10 @@ protected function applyFix(\SplFileInfo $file, Tokens $tokens): void
+                 continue;
+             }
+ 
++            if ($this->isConstantDeclarationName($tokens, $index)) {
++                continue;
++            }
++
+             if (
+                 $this->isNeighbourAccepted($tokens, $tokens->getPrevMeaningfulToken($index))
+                 && $this->isNeighbourAccepted($tokens, $tokens->getNextMeaningfulToken($index))
+@@ -98,6 +102,86 @@ protected function applyFix(\SplFileInfo $file, Tokens $tokens): void
+         }
+     }
+ 
++    private function isConstantDeclarationName(Tokens $tokens, int $index): bool
++    {
++        $nesting = 0;
++        $seenComma = false;
++
++        for ($i = $index - 1; $i >= 0; --$i) {
++            $token = $tokens[$i];
++
++            if ($token->equals(')')) {
++                ++$nesting;
++
++                continue;
++            }
++
++            if ($token->equals(']')) {
++                ++$nesting;
++
++                continue;
++            }
++
++            if ($token->equals('}')) {
++                ++$nesting;
++
++                continue;
++            }
++
++            if ($token->equals('(')) {
++                --$nesting;
++
++                if ($nesting < 0) {
++                    return false;
++                }
++
++                continue;
++            }
++
++            if ($token->equals('[')) {
++                --$nesting;
++
++                if ($nesting < 0) {
++                    return false;
++                }
++
++                continue;
++            }
++
++            if ($token->equals('{')) {
++                --$nesting;
++
++                if ($nesting < 0) {
++                    return false;
++                }
++
++                continue;
++            }
++
++            if (0 === $nesting) {
++                if ($token->isGivenKind(T_CONST)) {
++                    return true;
++                }
++
++                if ($token->equals('=')) {
++                    if (!$seenComma) {
++                        return false;
++                    }
++                }
++
++                if ($token->equals(',')) {
++                    $seenComma = true;
++                }
++
++                if ($token->equals(';') || $token->isGivenKind([T_CLASS, T_INTERFACE, T_TRAIT, T_FUNCTION])) {
++                    return false;
++                }
++            }
++        }
++
++        return false;
++    }
++
+     private function isNeighbourAccepted(Tokens $tokens, int $index): bool
+     {
+         static $forbiddenTokens = null;

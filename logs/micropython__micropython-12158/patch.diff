@@ -1,0 +1,42 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/py/modthread.c b/py/modthread.c
+index 51d63e470..e0f031f0f 100644
+--- a/py/modthread.c
++++ b/py/modthread.c
+@@ -151,6 +151,7 @@ typedef struct _thread_entry_args_t {
+     mp_obj_t fun;
+     size_t n_args;
+     size_t n_kw;
++    volatile uintptr_t thread_id;
+     mp_obj_t args[];
+ } thread_entry_args_t;
+ 
+@@ -180,6 +181,8 @@ STATIC void *thread_entry(void *args_in) {
+     mp_locals_set(args->dict_locals);
+     mp_globals_set(args->dict_globals);
+ 
++    args->thread_id = (uintptr_t)&ts;
++
+     MP_THREAD_GIL_ENTER();
+ 
+     // signal that we are set up and running
+@@ -268,9 +271,18 @@ STATIC mp_obj_t mod_thread_start_new_thread(size_t n_args, const mp_obj_t *args)
+     th_args->fun = args[0];
+ 
+     // spawn the thread!
++    th_args->thread_id = 0;
+     mp_thread_create(thread_entry, th_args, &th_args->stack_size);
+ 
+-    return mp_const_none;
++    while (th_args->thread_id == 0) {
++        #ifdef MICROPY_EVENT_POLL_HOOK
++        MICROPY_EVENT_POLL_HOOK;
++        #else
++        // fallback
++        #endif
++    }
++
++    return mp_obj_new_int_from_uint(th_args->thread_id);
+ }
+ STATIC MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(mod_thread_start_new_thread_obj, 2, 3, mod_thread_start_new_thread);
+ 

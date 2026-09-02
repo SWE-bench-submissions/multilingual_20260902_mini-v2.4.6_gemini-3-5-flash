@@ -1,0 +1,15 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/include/fmt/printf.h b/include/fmt/printf.h
+index 6d014fcd..04a2365d 100644
+--- a/include/fmt/printf.h
++++ b/include/fmt/printf.h
+@@ -257,7 +257,8 @@ class printf_arg_formatter : public detail::arg_formatter_base<Range> {
+         return (*this)(static_cast<int>(value));
+       fmt_specs.sign = sign::none;
+       fmt_specs.alt = false;
+-      fmt_specs.align = align::right;
++      if (fmt_specs.align != align::left)
++        fmt_specs.align = align::right;
+       return base::operator()(value);
+     } else {
+       return base::operator()(value);

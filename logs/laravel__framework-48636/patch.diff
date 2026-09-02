@@ -1,0 +1,16 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Illuminate/Database/Eloquent/Model.php b/src/Illuminate/Database/Eloquent/Model.php
+index 393e49a515..f180621547 100644
+--- a/src/Illuminate/Database/Eloquent/Model.php
++++ b/src/Illuminate/Database/Eloquent/Model.php
+@@ -1725,6 +1725,10 @@ public function replicate(array $except = null)
+             $this->getUpdatedAtColumn(),
+         ]));
+ 
++        if (method_exists($this, 'uniqueIds')) {
++            $defaults = array_merge($defaults, $this->uniqueIds());
++        }
++
+         $attributes = Arr::except(
+             $this->getAttributes(), $except ? array_unique(array_merge($except, $defaults)) : $defaults
+         );

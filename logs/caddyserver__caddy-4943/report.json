@@ -1,0 +1,36 @@
+{
+    "caddyserver__caddy-4943": {
+        "patch_is_None": false,
+        "patch_exists": true,
+        "patch_successfully_applied": true,
+        "resolved": false,
+        "infra_failure": false,
+        "tests_status": {
+            "FAIL_TO_PASS": {
+                "success": [],
+                "failure": [
+                    "TestCookieFilter"
+                ]
+            },
+            "PASS_TO_PASS": {
+                "success": [
+                    "TestQueryFilter",
+                    "TestValidateQueryFilter"
+                ],
+                "failure": [
+                    "TestValidateCookieFilter",
+                    "TestRegexpFilter",
+                    "TestHashFilter"
+                ]
+            },
+            "FAIL_TO_FAIL": {
+                "success": [],
+                "failure": []
+            },
+            "PASS_TO_FAIL": {
+                "success": [],
+                "failure": []
+            }
+        }
+    }
+}

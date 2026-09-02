@@ -1,0 +1,67 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/PhpSpreadsheet/Calculation/MathTrig/Round.php b/src/PhpSpreadsheet/Calculation/MathTrig/Round.php
+index d2aa1c0b1..b9b7aa8b1 100644
+--- a/src/PhpSpreadsheet/Calculation/MathTrig/Round.php
++++ b/src/PhpSpreadsheet/Calculation/MathTrig/Round.php
+@@ -67,22 +67,20 @@ class Round
+             return 0.0;
+         }
+ 
+-        $digitsPlus1 = $digits + 1;
+-        if ($number < 0.0) {
+-            if ($digitsPlus1 < 0) {
+-                return round($number - 0.5 * 0.1 ** $digits, $digits, PHP_ROUND_HALF_DOWN);
+-            }
+-            $result = sprintf("%.{$digitsPlus1}F", $number - 0.5 * 0.1 ** $digits);
+-
+-            return round((float) $result, $digits, PHP_ROUND_HALF_DOWN);
++        $truncated = Trunc::evaluate($number, $digits);
++        if (is_string($truncated)) {
++            return $truncated;
+         }
+ 
+-        if ($digitsPlus1 < 0) {
+-            return round($number + 0.5 * 0.1 ** $digits, $digits, PHP_ROUND_HALF_DOWN);
++        if ($number < 0.0) {
++            if ($number < $truncated) {
++                return round($truncated - 10 ** -$digits, $digits);
++            }
++        } elseif ($number > $truncated) {
++            return round($truncated + 10 ** -$digits, $digits);
+         }
+-        $result = sprintf("%.{$digitsPlus1}F", $number + 0.5 * 0.1 ** $digits);
+ 
+-        return round((float) $result, $digits, PHP_ROUND_HALF_DOWN);
++        return $truncated;
+     }
+ 
+     /**
+@@ -110,27 +108,7 @@ class Round
+             return $e->getMessage();
+         }
+ 
+-        if ($number == 0.0) {
+-            return 0.0;
+-        }
+-
+-        $digitsPlus1 = $digits + 1;
+-        if ($number < 0.0) {
+-            if ($digitsPlus1 < 0) {
+-                return round($number + 0.5 * 0.1 ** $digits, $digits, PHP_ROUND_HALF_UP);
+-            }
+-            $result = sprintf("%.{$digitsPlus1}F", $number + 0.5 * 0.1 ** $digits);
+-
+-            return round((float) $result, $digits, PHP_ROUND_HALF_UP);
+-        }
+-
+-        if ($digitsPlus1 < 0) {
+-            return round($number - 0.5 * 0.1 ** $digits, $digits, PHP_ROUND_HALF_UP);
+-        }
+-
+-        $result = sprintf("%.{$digitsPlus1}F", $number - 0.5 * 0.1 ** $digits);
+-
+-        return round((float) $result, $digits, PHP_ROUND_HALF_UP);
++        return Trunc::evaluate($number, $digits);
+     }
+ 
+     /**

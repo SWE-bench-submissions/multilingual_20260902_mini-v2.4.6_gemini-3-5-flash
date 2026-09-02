@@ -1,0 +1,18 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fluent/log.rb b/lib/fluent/log.rb
+index f8175fd9..f5eb83ff 100644
+--- a/lib/fluent/log.rb
++++ b/lib/fluent/log.rb
+@@ -718,6 +718,12 @@ module Fluent
+   # This class delegates some methods which are used in `Fluent::Logger` to a instance variable(`dev`) in `Logger::LogDevice` class
+   # https://github.com/ruby/ruby/blob/7b2d47132ff8ee950b0f978ab772dee868d9f1b0/lib/logger.rb#L661
+   class LogDeviceIO < ::Logger::LogDevice
++    def initialize(log, shift_age: nil, shift_size: nil, **kwargs)
++      if shift_age.is_a?(Symbol)
++        shift_age = shift_age.to_s
++      end
++      super(log, shift_age: shift_age, shift_size: shift_size, **kwargs)
++    end
+     def flush
+       if @dev.respond_to?(:flush)
+         @dev.flush

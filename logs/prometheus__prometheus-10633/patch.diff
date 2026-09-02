@@ -1,0 +1,106 @@
+diff --git a/discovery/puppetdb/resources.go b/discovery/puppetdb/resources.go
+index 27792b646..cbc25df0a 100644
+--- a/discovery/puppetdb/resources.go
++++ b/discovery/puppetdb/resources.go
+@@ -36,42 +36,71 @@ type Resource struct {
+ 
+ type Parameters map[string]interface{}
+ 
++func valueToString(v interface{}) (string, bool) {
++	switch value := v.(type) {
++	case string:
++		return value, true
++	case bool:
++		return strconv.FormatBool(value), true
++	case []string:
++		return separator + strings.Join(value, separator) + separator, true
++	case float64:
++		return strconv.FormatFloat(value, 'f', -1, 64), true
++	case float32:
++		return strconv.FormatFloat(float64(value), 'f', -1, 64), true
++	case int:
++		return strconv.Itoa(value), true
++	case int64:
++		return strconv.FormatInt(value, 10), true
++	case int32:
++		return strconv.FormatInt(int64(value), 10), true
++	case int16:
++		return strconv.FormatInt(int64(value), 10), true
++	case int8:
++		return strconv.FormatInt(int64(value), 10), true
++	case uint:
++		return strconv.FormatUint(uint64(value), 10), true
++	case uint64:
++		return strconv.FormatUint(value, 10), true
++	case uint32:
++		return strconv.FormatUint(uint64(value), 10), true
++	case uint16:
++		return strconv.FormatUint(uint64(value), 10), true
++	case uint8:
++		return strconv.FormatUint(uint64(value), 10), true
++	}
++	return "", false
++}
++
+ func (p *Parameters) toLabels() model.LabelSet {
+ 	labels := model.LabelSet{}
+ 
+ 	for k, v := range *p {
+ 		var labelValue string
+-		switch value := v.(type) {
+-		case string:
+-			labelValue = value
+-		case bool:
+-			labelValue = strconv.FormatBool(value)
+-		case []string:
+-			labelValue = separator + strings.Join(value, separator) + separator
+-		case []interface{}:
+-			if len(value) == 0 {
+-				continue
+-			}
+-			values := make([]string, len(value))
+-			for i, v := range value {
+-				switch value := v.(type) {
+-				case string:
+-					values[i] = value
+-				case bool:
+-					values[i] = strconv.FormatBool(value)
+-				case []string:
+-					values[i] = separator + strings.Join(value, separator) + separator
++		if str, ok := valueToString(v); ok {
++			labelValue = str
++		} else {
++			switch value := v.(type) {
++			case []interface{}:
++				if len(value) == 0 {
++					continue
+ 				}
++				values := make([]string, 0, len(value))
++				for _, val := range value {
++					if str, ok := valueToString(val); ok {
++						values = append(values, str)
++					}
++				}
++				labelValue = strings.Join(values, separator)
++			case map[string]interface{}:
++				subParameter := Parameters(value)
++				prefix := strutil.SanitizeLabelName(k + "_")
++				for subk, subv := range subParameter.toLabels() {
++					labels[model.LabelName(prefix)+subk] = subv
++				}
++			default:
++				continue
+ 			}
+-			labelValue = strings.Join(values, separator)
+-		case map[string]interface{}:
+-			subParameter := Parameters(value)
+-			prefix := strutil.SanitizeLabelName(k + "_")
+-			for subk, subv := range subParameter.toLabels() {
+-				labels[model.LabelName(prefix)+subk] = subv
+-			}
+-		default:
+-			continue
+ 		}
+ 		if labelValue == "" {
+ 			continue
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

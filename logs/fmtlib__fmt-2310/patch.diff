@@ -1,0 +1,26 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/include/fmt/format.h b/include/fmt/format.h
+index 4dc9e097..1560bfd5 100644
+--- a/include/fmt/format.h
++++ b/include/fmt/format.h
+@@ -1588,14 +1588,18 @@ FMT_CONSTEXPR OutputIt write(OutputIt out, const Char* s,
+ 
+ template <typename Char, typename OutputIt>
+ OutputIt write_nonfinite(OutputIt out, bool isinf,
+-                         const basic_format_specs<Char>& specs,
++                         basic_format_specs<Char> specs,
+                          const float_specs& fspecs) {
+   auto str =
+       isinf ? (fspecs.upper ? "INF" : "inf") : (fspecs.upper ? "NAN" : "nan");
+   constexpr size_t str_size = 3;
+   auto sign = fspecs.sign;
+   auto size = str_size + (sign ? 1 : 0);
+-  return write_padded(out, specs, size, [=](reserve_iterator<OutputIt> it) {
++  if (specs.align == align::numeric) {
++    specs.align = align::none;
++    specs.fill = fill_t<Char>();
++  }
++  return write_padded<align::right>(out, specs, size, [=](reserve_iterator<OutputIt> it) {
+     if (sign) *it++ = static_cast<Char>(data::signs[sign]);
+     return copy_str<Char>(str, str + str_size, it);
+   });

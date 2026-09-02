@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Illuminate/Database/Schema/Blueprint.php b/src/Illuminate/Database/Schema/Blueprint.php
+index a0311db8d7..7c24aabd80 100755
+--- a/src/Illuminate/Database/Schema/Blueprint.php
++++ b/src/Illuminate/Database/Schema/Blueprint.php
+@@ -1038,7 +1038,7 @@ public function foreignIdFor($model, $column = null)
+ 
+         $column = $column ?: $model->getForeignKey();
+ 
+-        if ($model->getKeyType() === 'int' && $model->getIncrementing()) {
++        if (in_array($model->getKeyType(), ['int', 'integer'])) {
+             return $this->foreignId($column)
+                 ->table($model->getTable())
+                 ->referencesModelColumn($model->getKeyName());

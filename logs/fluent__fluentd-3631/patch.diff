@@ -1,0 +1,58 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fluent/event_router.rb b/lib/fluent/event_router.rb
+index 166b4b4f..57bd46c5 100644
+--- a/lib/fluent/event_router.rb
++++ b/lib/fluent/event_router.rb
+@@ -117,7 +117,11 @@ module Fluent
+         callback.call(es)
+       end
+     rescue => e
+-      @emit_error_handler.handle_emits_error(tag, es, e)
++      if e.instance_variable_defined?(:@fluentd_error_handled)
++        raise e
++      else
++        @emit_error_handler.handle_emits_error(tag, es, e)
++      end
+     end
+ 
+     def emit_error_event(tag, time, record, error)
+@@ -161,10 +165,11 @@ module Fluent
+     private
+ 
+     class Pipeline
+-      def initialize
++      def initialize(router = nil)
+         @filters = []
+         @output = nil
+         @optimizer = FilterOptimizer.new
++        @router = router
+       end
+ 
+       def add_filter(filter)
+@@ -178,7 +183,16 @@ module Fluent
+ 
+       def emit_events(tag, es)
+         processed = @optimizer.filter_stream(tag, es)
+-        @output.emit_events(tag, processed)
++        begin
++          @output.emit_events(tag, processed)
++        rescue => e
++          if @router
++            e.instance_variable_set(:@fluentd_error_handled, true)
++            @router.emit_error_handler.handle_emits_error(tag, processed, e)
++          else
++            raise e
++          end
++        end
+       end
+ 
+       class FilterOptimizer
+@@ -271,7 +285,7 @@ module Fluent
+       @match_rules.each_with_index { |rule, i|
+         if rule.match?(tag)
+           if rule.collector.is_a?(Plugin::Filter)
+-            pipeline ||= Pipeline.new
++            pipeline ||= Pipeline.new(self)
+             pipeline.add_filter(rule.collector)
+           else
+             if pipeline

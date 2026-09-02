@@ -1,0 +1,25 @@
+diff --git a/src/Carbon/CarbonPeriod.php b/src/Carbon/CarbonPeriod.php
+index 9863b9a8..7a635310 100644
+--- a/src/Carbon/CarbonPeriod.php
++++ b/src/Carbon/CarbonPeriod.php
+@@ -1249,6 +1249,9 @@ class CarbonPeriod extends DatePeriodBase implements Countable, JsonSerializable
+         }
+ 
+         $self = $this->copyIfImmutable();
++        if ($self->timezone) {
++            $date = $date->setTimezone($self->timezone);
++        }
+         $self->startDate = $date;
+ 
+         if ($inclusive !== null) {
+@@ -1279,6 +1282,9 @@ class CarbonPeriod extends DatePeriodBase implements Countable, JsonSerializable
+         }
+ 
+         $self = $this->copyIfImmutable();
++        if ($self->timezone) {
++            $date = $date->setTimezone($self->timezone);
++        }
+         $self->endDate = $date;
+ 
+         if ($inclusive !== null) {
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

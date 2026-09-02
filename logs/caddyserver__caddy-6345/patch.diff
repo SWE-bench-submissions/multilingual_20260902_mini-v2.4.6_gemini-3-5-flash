@@ -1,0 +1,91 @@
+diff --git a/caddyconfig/httpcaddyfile/options.go b/caddyconfig/httpcaddyfile/options.go
+index db9be52..24db55b 100644
+--- a/caddyconfig/httpcaddyfile/options.go
++++ b/caddyconfig/httpcaddyfile/options.go
+@@ -49,7 +49,7 @@ func init() {
+ 	RegisterGlobalOption("email", parseOptSingleString)
+ 	RegisterGlobalOption("admin", parseOptAdmin)
+ 	RegisterGlobalOption("on_demand_tls", parseOptOnDemand)
+-	RegisterGlobalOption("local_certs", parseOptTrue)
++	RegisterGlobalOption("local_certs", parseOptLocalCerts)
+ 	RegisterGlobalOption("key_type", parseOptSingleString)
+ 	RegisterGlobalOption("auto_https", parseOptAutoHTTPS)
+ 	RegisterGlobalOption("servers", parseServerOptions)
+@@ -515,3 +515,39 @@ func parseOptPreferredChains(d *caddyfile.Dispenser, _ any) (any, error) {
+ 	d.Next()
+ 	return caddytls.ParseCaddyfilePreferredChainsOptions(d)
+ }
++
++func parseOptLocalCerts(d *caddyfile.Dispenser, _ any) (any, error) {
++	d.Next() // consume option name
++	iss := new(caddytls.InternalIssuer)
++
++	if d.NextArg() {
++		return nil, d.ArgErr()
++	}
++
++	for nesting := d.Nesting(); d.NextBlock(nesting); {
++		switch d.Val() {
++		case "ca":
++			if !d.AllArgs(&iss.CA) {
++				return nil, d.ArgErr()
++			}
++		case "lifetime":
++			if !d.NextArg() {
++				return nil, d.ArgErr()
++			}
++			dur, err := caddy.ParseDuration(d.Val())
++			if err != nil {
++				return nil, err
++			}
++			iss.Lifetime = caddy.Duration(dur)
++		case "sign_with_root":
++			if d.NextArg() {
++				return nil, d.ArgErr()
++			}
++			iss.SignWithRoot = true
++		default:
++			return nil, d.Errf("unrecognized local_certs subdirective: %s", d.Val())
++		}
++	}
++
++	return iss, nil
++}
+diff --git a/caddyconfig/httpcaddyfile/tlsapp.go b/caddyconfig/httpcaddyfile/tlsapp.go
+index f69e2c5..e0c6392 100644
+--- a/caddyconfig/httpcaddyfile/tlsapp.go
++++ b/caddyconfig/httpcaddyfile/tlsapp.go
+@@ -543,7 +543,7 @@ func newBaseAutomationPolicy(
+ 	if hasIssuers {
+ 		ap.Issuers = issuers.([]certmagic.Issuer)
+ 	} else if hasLocalCerts {
+-		ap.Issuers = []certmagic.Issuer{new(caddytls.InternalIssuer)}
++		ap.Issuers = []certmagic.Issuer{options["local_certs"].(*caddytls.InternalIssuer)}
+ 	}
+ 
+ 	if hasOCSPStapling {
+diff --git a/modules/caddypki/acmeserver/caddyfile.go b/modules/caddypki/acmeserver/caddyfile.go
+index 7eaaec4..c580d65 100644
+--- a/modules/caddypki/acmeserver/caddyfile.go
++++ b/modules/caddypki/acmeserver/caddyfile.go
+@@ -34,6 +34,7 @@ func init() {
+ //		resolvers <addresses...>
+ //		challenges <challenges...>
+ //		allow_wildcard_names
++//		sign_with_root
+ //		allow {
+ //			domains <domains...>
+ //			ip_ranges <addresses...>
+@@ -94,6 +95,11 @@ func parseACMEServer(h httpcaddyfile.Helper) ([]httpcaddyfile.ConfigValue, error
+ 				acmeServer.Policy = &Policy{}
+ 			}
+ 			acmeServer.Policy.AllowWildcardNames = true
++		case "sign_with_root":
++			if h.NextArg() {
++				return nil, h.ArgErr()
++			}
++			acmeServer.SignWithRoot = true
+ 		case "allow":
+ 			r := &RuleSet{}
+ 			for h.Next() {
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

@@ -1,0 +1,27 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/fpm/package/empty.rb b/lib/fpm/package/empty.rb
+index 29c2529..c9b3767 100644
+--- a/lib/fpm/package/empty.rb
++++ b/lib/fpm/package/empty.rb
+@@ -1,9 +1,21 @@
+ require "fpm/package"
+ require "backports/latest"
+ 
++# Ruby 3 compatibility shim
++if !File.respond_to?(:exists?)
++  class << File
++    alias_method :exists?, :exist?
++  end
++end
++
+ # Empty Package type. For strict/meta/virtual package creation
+ 
+ class FPM::Package::Empty < FPM::Package
++  def initialize
++    super
++    @architecture = "all"
++  end
++
+   def output(output_path)
+     logger.warn("Your package has gone into the void.")
+   end

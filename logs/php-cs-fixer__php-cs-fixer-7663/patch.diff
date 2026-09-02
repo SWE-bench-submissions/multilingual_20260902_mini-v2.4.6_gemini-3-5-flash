@@ -1,0 +1,135 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Fixer/Whitespace/StatementIndentationFixer.php b/src/Fixer/Whitespace/StatementIndentationFixer.php
+index 59fed8f1c..103b3d001 100644
+--- a/src/Fixer/Whitespace/StatementIndentationFixer.php
++++ b/src/Fixer/Whitespace/StatementIndentationFixer.php
+@@ -183,6 +183,7 @@ protected function applyFix(\SplFileInfo $file, Tokens $tokens): void
+          *     end_index_inclusive: bool,
+          *     initial_indent: string,
+          *     is_indented_block: bool,
++         *     body_start_index?: int,
+          * }> $scopes
+          */
+         $scopes = [
+@@ -271,6 +272,56 @@ protected function applyFix(\SplFileInfo $file, Tokens $tokens): void
+             }
+ 
+             if ($token->isGivenKind($blockSignatureFirstTokens)) {
++                $isSingleStatementBody = false;
++                $bodyStartIndex = null;
++                if ($token->isGivenKind([T_IF, T_ELSE, T_ELSEIF, T_FOR, T_FOREACH, T_WHILE])) {
++                    if ($token->isGivenKind(T_ELSE)) {
++                        $bodyStartIndex = $tokens->getNextMeaningfulToken($index);
++                    } else {
++                        $openParenthesisIndex = $tokens->getNextMeaningfulToken($index);
++                        if (null !== $openParenthesisIndex && $tokens[$openParenthesisIndex]->equals('(')) {
++                            $closeParenthesisIndex = $tokens->findBlockEnd(Tokens::BLOCK_TYPE_PARENTHESIS_BRACE, $openParenthesisIndex);
++                            $bodyStartIndex = $tokens->getNextMeaningfulToken($closeParenthesisIndex);
++                        }
++                    }
++
++                    if (null !== $bodyStartIndex && !$tokens[$bodyStartIndex]->equalsAny(['{', ':', ';'])) {
++                        $isSingleStatementBody = true;
++                    }
++                }
++
++                if ($isSingleStatementBody) {
++                    $bodyEndIndex = $this->findStatementEndIndexIncludingSeparator($tokens, $bodyStartIndex, $scopes[$currentScope]['end_index']);
++                    if ($token->isGivenKind(T_ELSE)) {
++                        $signatureEndIndex = $index;
++                    } else {
++                        $signatureEndIndex = $closeParenthesisIndex;
++                    }
++
++                    $scopes[] = [
++                        'type' => 'block',
++                        'skip' => false,
++                        'end_index' => $bodyEndIndex,
++                        'end_index_inclusive' => true,
++                        'initial_indent' => $this->getLineIndentationWithBracesCompatibility($tokens, $index, $lastIndent),
++                        'is_indented_block' => true,
++                        'body_start_index' => $bodyStartIndex,
++                    ];
++
++                    if ($signatureEndIndex > $index) {
++                        $scopes[] = [
++                            'type' => 'block_signature',
++                            'skip' => false,
++                            'end_index' => $signatureEndIndex,
++                            'end_index_inclusive' => true,
++                            'initial_indent' => $this->getLineIndentationWithBracesCompatibility($tokens, $index, $lastIndent),
++                            'is_indented_block' => false,
++                        ];
++                    }
++
++                    continue;
++                }
++
+                 for ($endIndex = $index + 1, $max = \count($tokens); $endIndex < $max; ++$endIndex) {
+                     if ($tokens[$endIndex]->equals('(')) {
+                         $endIndex = $tokens->findBlockEnd(Tokens::BLOCK_TYPE_PARENTHESIS_BRACE, $endIndex);
+@@ -507,22 +558,53 @@ protected function applyFix(\SplFileInfo $file, Tokens $tokens): void
+             }
+ 
+             if ('statement' !== $scopes[$currentScope]['type'] && 'block_signature' !== $scopes[$currentScope]['type']) {
+-                $endIndex = $this->findStatementEndIndex($tokens, $index, $scopes[$currentScope]['end_index']);
++                if (isset($scopes[$currentScope]['body_start_index']) && $index < $scopes[$currentScope]['body_start_index']) {
++                    // Do not push statement scope before body_start_index
++                } else {
++                    $endIndex = $this->findStatementEndIndex($tokens, $index, $scopes[$currentScope]['end_index']);
+ 
+-                if ($endIndex === $index) {
+-                    continue;
++                    if ($endIndex === $index) {
++                        continue;
++                    }
++
++                    $scopes[] = [
++                        'type' => 'statement',
++                        'skip' => false,
++                        'end_index' => $endIndex,
++                        'end_index_inclusive' => false,
++                        'initial_indent' => $previousLineInitialIndent,
++                        'new_indent' => $previousLineNewIndent,
++                    ];
+                 }
++            }
++        }
++    }
+ 
+-                $scopes[] = [
+-                    'type' => 'statement',
+-                    'skip' => false,
+-                    'end_index' => $endIndex,
+-                    'end_index_inclusive' => false,
+-                    'initial_indent' => $previousLineInitialIndent,
+-                    'new_indent' => $previousLineNewIndent,
+-                ];
++    private function findStatementEndIndexIncludingSeparator(Tokens $tokens, int $index, int $parentScopeEndIndex): int
++    {
++        for ($searchEndIndex = $index; $searchEndIndex <= $parentScopeEndIndex; ++$searchEndIndex) {
++            $searchEndToken = $tokens[$searchEndIndex];
++
++            if ($searchEndToken->equalsAny(['(', '{', [CT::T_ARRAY_SQUARE_BRACE_OPEN]])) {
++                if ($searchEndToken->equals('(')) {
++                    $blockType = Tokens::BLOCK_TYPE_PARENTHESIS_BRACE;
++                } elseif ($searchEndToken->equals('{')) {
++                    $blockType = Tokens::BLOCK_TYPE_CURLY_BRACE;
++                } else {
++                    $blockType = Tokens::BLOCK_TYPE_ARRAY_SQUARE_BRACE;
++                }
++
++                $searchEndIndex = $tokens->findBlockEnd($blockType, $searchEndIndex);
++
++                continue;
++            }
++
++            if ($searchEndToken->equalsAny([';', ',', '}', [T_CLOSE_TAG]])) {
++                return $searchEndIndex;
+             }
+         }
++
++        return $parentScopeEndIndex;
+     }
+ 
+     private function findStatementEndIndex(Tokens $tokens, int $index, int $parentScopeEndIndex): int

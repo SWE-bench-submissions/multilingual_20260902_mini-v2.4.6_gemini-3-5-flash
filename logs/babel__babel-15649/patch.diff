@@ -1,0 +1,71 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/packages/babel-traverse/src/scope/lib/renamer.ts b/packages/babel-traverse/src/scope/lib/renamer.ts
+index 67663c6717..11eea9bfb6 100644
+--- a/packages/babel-traverse/src/scope/lib/renamer.ts
++++ b/packages/babel-traverse/src/scope/lib/renamer.ts
+@@ -6,10 +6,30 @@ import { requeueComputedKeyAndDecorators } from "@babel/helper-environment-visit
+ import { traverseNode } from "../../traverse-node";
+ import { explode } from "../../visitors";
+ 
++function checkShorthand(path: NodePath) {
++  let child = path;
++  let parent = path.parentPath;
++  while (parent) {
++    if (parent.isObjectProperty()) {
++      if (parent.node.shorthand && child.key === "value") {
++        parent.node.shorthand = false;
++      }
++      break;
++    }
++    if (parent.isStatement()) {
++      break;
++    }
++    child = parent;
++    parent = parent.parentPath;
++  }
++}
++
+ const renameVisitor: Visitor<Renamer> = {
+-  ReferencedIdentifier({ node }, state) {
++  ReferencedIdentifier(path, state) {
++    const { node } = path;
+     if (node.name === state.oldName) {
+       node.name = state.newName;
++      checkShorthand(path);
+     }
+   },
+ 
+@@ -32,10 +52,15 @@ const renameVisitor: Visitor<Renamer> = {
+     state,
+   ) {
+     if (path.isVariableDeclaration()) return;
+-    const ids = path.getOuterBindingIdentifiers();
++    const ids = path.getOuterBindingIdentifierPaths(true);
+ 
+     for (const name in ids) {
+-      if (name === state.oldName) ids[name].name = state.newName;
++      if (name === state.oldName) {
++        for (const idPath of ids[name]) {
++          idPath.node.name = state.newName;
++          checkShorthand(idPath);
++        }
++      }
+     }
+   },
+ };
+@@ -156,6 +181,15 @@ export default class Renamer {
+       this.binding.identifier.name = newName;
+     }
+ 
++    const bindingIdPaths =
++      path.getBindingIdentifierPaths(true)[newName] ||
++      path.getBindingIdentifierPaths(true)[oldName];
++    if (bindingIdPaths) {
++      for (const idPath of bindingIdPaths) {
++        checkShorthand(idPath);
++      }
++    }
++
+     if (parentDeclar) {
+       this.maybeConvertFromClassFunctionDeclaration(path);
+       this.maybeConvertFromClassFunctionExpression(path);

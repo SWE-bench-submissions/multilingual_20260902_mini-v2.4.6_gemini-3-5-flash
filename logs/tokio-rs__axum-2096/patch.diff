@@ -1,0 +1,74 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/axum/src/routing/mod.rs b/axum/src/routing/mod.rs
+index eaf489b..727fc87 100644
+--- a/axum/src/routing/mod.rs
++++ b/axum/src/routing/mod.rs
+@@ -196,18 +196,18 @@ where
+ 
+         match (self.default_fallback, default_fallback) {
+             // both have the default fallback
+-            // use the one from other
+             (true, true) => {
+-                self.fallback_router = other_fallback;
++                panic_on_err!(self.fallback_router.merge_fallback(other_fallback, true));
+             }
+             // self has default fallback, other has a custom fallback
+             (true, false) => {
+-                self.fallback_router = other_fallback;
++                panic_on_err!(self.fallback_router.merge_fallback(other_fallback, true));
+                 self.default_fallback = false;
+             }
+             // self has a custom fallback, other has a default
+-            // nothing to do
+-            (false, true) => {}
++            (false, true) => {
++                panic_on_err!(self.fallback_router.merge_fallback(other_fallback, false));
++            }
+             // both have a custom fallback, not allowed
+             (false, false) => {
+                 panic!("Cannot merge two `Router`s that both have a fallback")
+diff --git a/axum/src/routing/path_router.rs b/axum/src/routing/path_router.rs
+index 432066a..3241800 100644
+--- a/axum/src/routing/path_router.rs
++++ b/axum/src/routing/path_router.rs
+@@ -30,6 +30,40 @@ where
+         self.replace_endpoint("/", endpoint.clone());
+         self.replace_endpoint(&format!("/*{FALLBACK_PARAM}"), endpoint);
+     }
++
++    pub(super) fn merge_fallback(
++        &mut self,
++        other: PathRouter<S, true>,
++        replace_root_fallback: bool,
++    ) -> Result<(), Cow<'static, str>> {
++        let PathRouter {
++            routes,
++            node,
++            prev_route_id: _,
++        } = other;
++
++        for (id, endpoint) in routes {
++            let path = node
++                .route_id_to_path
++                .get(&id)
++                .expect("no path for route id. This is a bug in axum. Please file an issue");
++
++            let is_root_fallback = path.as_ref() == "/" || path.as_ref() == format!("/*{FALLBACK_PARAM}");
++
++            if is_root_fallback {
++                if replace_root_fallback {
++                    self.replace_endpoint(path, endpoint);
++                }
++            } else {
++                match endpoint {
++                    Endpoint::MethodRouter(method_router) => self.route(path, method_router)?,
++                    Endpoint::Route(route) => self.route_endpoint(path, Endpoint::Route(route))?,
++                }
++            }
++        }
++
++        Ok(())
++    }
+ }
+ 
+ impl<S, const IS_FALLBACK: bool> PathRouter<S, IS_FALLBACK>

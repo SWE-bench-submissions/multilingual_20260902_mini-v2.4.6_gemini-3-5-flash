@@ -1,0 +1,83 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Fixer/Import/FullyQualifiedStrictTypesFixer.php b/src/Fixer/Import/FullyQualifiedStrictTypesFixer.php
+index 60e713237..ba1764964 100644
+--- a/src/Fixer/Import/FullyQualifiedStrictTypesFixer.php
++++ b/src/Fixer/Import/FullyQualifiedStrictTypesFixer.php
+@@ -441,7 +441,7 @@ private function shortenClassIfPossible(Tokens $tokens, array $class, array $use
+                         }
+                     }
+ 
+-                    if (!$inUses) {
++                    if (!$inUses && !$this->cannotBeShortened($typeName, $typeName, $uses)) {
+                         $this->replaceClassWithShort($tokens, $class, $typeName);
+                     }
+                 }
+@@ -452,7 +452,9 @@ private function shortenClassIfPossible(Tokens $tokens, array $class, array $use
+             ) {
+                 // if the type starts with namespace and the type is not the same as the namespace it can be shortened
+                 $typeNameShort = substr($typeName, \strlen($namespaceName) + 1);
+-                $this->replaceClassWithShort($tokens, $class, $typeNameShort);
++                if (!$this->cannotBeShortened($typeName, $typeNameShort, $uses)) {
++                    $this->replaceClassWithShort($tokens, $class, $typeNameShort);
++                }
+             }
+         } // else: no shorter type possible
+     }
+@@ -516,6 +518,10 @@ private function determineShortType(string $typeName, array $uses, string $names
+                 }
+             }
+ 
++            if ($this->cannotBeShortened($typeName, $typeName, $uses)) {
++                return null;
++            }
++
+             // if we are in the global namespace and the type is not imported,
+             // we enforce/remove leading backslash (depending on the configuration)
+             if (true === $this->configuration['leading_backslash_in_global_namespace']) {
+@@ -535,14 +541,8 @@ private function determineShortType(string $typeName, array $uses, string $names
+             // if the type starts with namespace and the type is not the same as the namespace it can be shortened
+             $typeNameShort = substr($typeName, $namespaceNameLength + 1);
+ 
+-            // if short names are the same, but long one are different then it cannot be shortened
+-            foreach ($uses as $useLongName => $useShortName) {
+-                if (
+-                    strtolower($typeNameShort) === strtolower($useShortName)
+-                    && strtolower($typeName) !== strtolower($useLongName)
+-                ) {
+-                    return null;
+-                }
++            if ($this->cannotBeShortened($typeName, $typeNameShort, $uses)) {
++                return null;
+             }
+ 
+             return $this->namespacedStringToTokens($typeNameShort);
+@@ -698,6 +698,29 @@ private function registerSymbolForImport(string $kind, string $symbol, array &$u
+         $uses[$normalisedName] = $shortSymbol;
+     }
+ 
++    /**
++     * @param array<string, string> $uses
++     */
++    private function cannotBeShortened(string $typeName, string $typeNameShort, array $uses): bool
++    {
++        $firstSegmentLower = strtolower(explode('\\', $typeNameShort)[0]);
++
++        foreach ($uses as $useLongName => $useShortName) {
++            if (strtolower($useShortName) === $firstSegmentLower) {
++                $remainingSegments = substr($typeNameShort, \strlen($firstSegmentLower));
++                $resolvedNameLower = strtolower($useLongName . $remainingSegments);
++
++                if ($resolvedNameLower !== strtolower($typeName)) {
++                    return true;
++                }
++
++                return false;
++            }
++        }
++
++        return false;
++    }
++
+     /**
+      * @param class-string $name
+      */

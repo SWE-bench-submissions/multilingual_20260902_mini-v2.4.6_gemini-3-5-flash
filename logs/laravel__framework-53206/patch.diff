@@ -1,0 +1,32 @@
+diff --git a/src/Illuminate/Support/functions.php b/src/Illuminate/Support/functions.php
+index d3c6f30ecc..9e69507c93 100644
+--- a/src/Illuminate/Support/functions.php
++++ b/src/Illuminate/Support/functions.php
+@@ -43,16 +43,19 @@ function defer(?callable $callback = null, ?string $name = null, bool $always =
+      */
+     function enum_value($value, $default = null)
+     {
+-        if (empty($value)) {
+-            return $value;
++        if ($value instanceof \BackedEnum) {
++            return $value->value;
+         }
+ 
+-        return transform($value, fn ($value) => match (true) {
+-            $value instanceof \BackedEnum => $value->value,
+-            $value instanceof \UnitEnum => $value->name,
++        if ($value instanceof \UnitEnum) {
++            return $value->name;
++        }
++
++        if (is_null($value)) {
++            return is_callable($default) ? $default($value) : $default;
++        }
+ 
+-            default => $value,
+-        }, $default);
++        return $value;
+     }
+ }
+ 
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

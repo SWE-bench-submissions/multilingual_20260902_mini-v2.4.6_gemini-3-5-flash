@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/rubocop/cop/style/file_null.rb b/lib/rubocop/cop/style/file_null.rb
+index 140f3881f..48255eb8b 100644
+--- a/lib/rubocop/cop/style/file_null.rb
++++ b/lib/rubocop/cop/style/file_null.rb
+@@ -39,7 +39,7 @@ module RuboCop
+       class FileNull < Base
+         extend AutoCorrector
+ 
+-        REGEXP = %r{\A(/dev/null|NUL:?)\z}i.freeze
++        REGEXP = %r{\A(?:(?i:/dev/null|NUL:)|NUL)\z}.freeze
+         MSG = 'Use `File::NULL` instead of `%<source>s`.'
+ 
+         def on_str(node)

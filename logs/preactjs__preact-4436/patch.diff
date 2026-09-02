@@ -1,0 +1,99 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/mangle.json b/mangle.json
+index fcd2dce7..9435d40c 100644
+--- a/mangle.json
++++ b/mangle.json
+@@ -54,6 +54,7 @@
+       "$_component": "__c",
+       "$_index": "__i",
+       "$_flags": "__u",
++      "$_refCleanup": "__cr",
+       "$__html": "__html",
+       "$_parent": "__",
+       "$_pendingError": "__E",
+diff --git a/src/diff/children.js b/src/diff/children.js
+index 1e44c5ca..58485204 100644
+--- a/src/diff/children.js
++++ b/src/diff/children.js
+@@ -3,6 +3,7 @@ import { createVNode, Fragment } from '../create-element';
+ import { EMPTY_OBJ, EMPTY_ARR, INSERT_VNODE, MATCHED } from '../constants';
+ import { isArray } from '../util';
+ import { getDomSibling } from '../component';
++import options from '../options';
+ 
+ /**
+  * Diff the children of a virtual node
+@@ -99,13 +100,24 @@ export function diffChildren(
+ 		newDom = childVNode._dom;
+ 		if (childVNode.ref && oldVNode.ref != childVNode.ref) {
+ 			if (oldVNode.ref) {
+-				applyRef(oldVNode.ref, null, childVNode);
++				if (oldVNode._refCleanup) {
++					try {
++						oldVNode._refCleanup();
++					} catch (e) {
++						options._catchError(e, childVNode);
++					}
++					oldVNode._refCleanup = null;
++				} else {
++					applyRef(oldVNode.ref, null, childVNode);
++				}
+ 			}
+ 			refQueue.push(
+ 				childVNode.ref,
+ 				childVNode._component || newDom,
+ 				childVNode
+ 			);
++		} else if (oldVNode.ref) {
++			childVNode._refCleanup = oldVNode._refCleanup;
+ 		}
+ 
+ 		if (firstChildDom == null && newDom != null) {
+diff --git a/src/diff/index.js b/src/diff/index.js
+index 34d38028..c8c5a2ec 100644
+--- a/src/diff/index.js
++++ b/src/diff/index.js
+@@ -560,7 +560,12 @@ function diffElementNodes(
+  */
+ export function applyRef(ref, value, vnode) {
+ 	try {
+-		if (typeof ref == 'function') ref(value);
++		if (typeof ref == 'function') {
++			let cleanup = ref(value);
++			if (typeof cleanup == 'function') {
++				vnode._refCleanup = cleanup;
++			}
++		}
+ 		else ref.current = value;
+ 	} catch (e) {
+ 		options._catchError(e, vnode);
+@@ -580,7 +585,16 @@ export function unmount(vnode, parentVNode, skipRemove) {
+ 
+ 	if ((r = vnode.ref)) {
+ 		if (!r.current || r.current === vnode._dom) {
+-			applyRef(r, null, parentVNode);
++			if (vnode._refCleanup) {
++				try {
++					vnode._refCleanup();
++				} catch (e) {
++					options._catchError(e, parentVNode);
++				}
++				vnode._refCleanup = null;
++			} else {
++				applyRef(r, null, parentVNode);
++			}
+ 		}
+ 	}
+ 
+diff --git a/src/internal.d.ts b/src/internal.d.ts
+index ab03abc6..c9aada51 100644
+--- a/src/internal.d.ts
++++ b/src/internal.d.ts
+@@ -151,6 +151,7 @@ declare global {
+ 		_original: number;
+ 		_index: number;
+ 		_flags: number;
++		_refCleanup?: (() => void) | null;
+ 	}
+ 
+ 	export interface Component<P = {}, S = {}> extends preact.Component<P, S> {

@@ -1,0 +1,45 @@
+diff --git a/src/core/lombok/javac/handlers/HandleVal.java b/src/core/lombok/javac/handlers/HandleVal.java
+index 7a524ca3..f202c3c8 100644
+--- a/src/core/lombok/javac/handlers/HandleVal.java
++++ b/src/core/lombok/javac/handlers/HandleVal.java
+@@ -57,6 +57,31 @@ public class HandleVal extends JavacASTAdapter {
+ 		return typeTreeToString.equals(key) || typeTreeToString.equals("lombok." + key) || typeTreeToString.equals("lombok.experimental." + key);
+ 	}
+ 	
++private void resolveNestedVals(JavacNode node) {
++		if (node == null) return;
++		for (JavacNode child : node.down()) {
++			boolean processed = false;
++			if (child.getKind() == lombok.core.AST.Kind.LOCAL && child.get() instanceof JCVariableDecl) {
++				JCVariableDecl local = (JCVariableDecl) child.get();
++				JCTree typeTree = local.vartype;
++				if (typeTree != null) {
++					String typeTreeToString = typeTree.toString();
++					if (eq(typeTreeToString, "val") || eq(typeTreeToString, "var")) {
++						boolean isVal = typeMatches(val.class, child, typeTree);
++						boolean isVar = typeMatches(var.class, child, typeTree);
++						if (isVal || isVar) {
++							visitLocal(child, local);
++							processed = true;
++						}
++					}
++				}
++			}
++			if (!processed) {
++				resolveNestedVals(child);
++			}
++		}
++	}
++
+ 	@SuppressWarnings("deprecation") @Override
+ 	public void visitLocal(JavacNode localNode, JCVariableDecl local) {
+ 		JCTree typeTree = local.vartype;
+@@ -68,6 +93,7 @@ public class HandleVal extends JavacASTAdapter {
+ 		boolean isVal = typeMatches(val.class, localNode, typeTree);
+ 		boolean isVar = typeMatches(var.class, localNode, typeTree);
+ 		if (!(isVal || isVar)) return;
++		resolveNestedVals(localNode);
+ 		
+ 		if (isVal) handleFlagUsage(localNode, ConfigurationKeys.VAL_FLAG_USAGE, "val");
+ 		if (isVar) handleFlagUsage(localNode, ConfigurationKeys.VAR_FLAG_USAGE, "var");
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

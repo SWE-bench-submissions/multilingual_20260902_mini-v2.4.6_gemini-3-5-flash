@@ -1,0 +1,28 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/frameit/lib/frameit/device.rb b/frameit/lib/frameit/device.rb
+index 4005050bf..ea709c5ec 100644
+--- a/frameit/lib/frameit/device.rb
++++ b/frameit/lib/frameit/device.rb
+@@ -55,7 +55,21 @@ module Frameit
+         device = Devices.const_get(c)
+         next unless device.resolutions.include?(size)
+         # assign to filename_device if the filename contains the formatted name / id and its priority is higher than the current filename_device
+-        filename_device = device if (filename.include?(device.formatted_name_without_apple) || filename.include?(device.id)) && (filename_device.nil? || filename_device.priority < device.priority)
++        if filename.include?(device.formatted_name_without_apple) || filename.include?(device.id)
++          if filename_device.nil?
++            filename_device = device
++          elsif filename_device.priority < device.priority
++            filename_device = device
++          elsif filename_device.priority == device.priority
++            # Compare the matched substring lengths to prefer more specific matches
++            # e.g., "iPhone 13 Pro" (13 chars) vs "iPhone 13" (9 chars)
++            current_match = [device.formatted_name_without_apple, device.id].select { |s| filename.include?(s) }.map(&:length).max || 0
++            existing_match = [filename_device.formatted_name_without_apple, filename_device.id].select { |s| filename.include?(s) }.map(&:length).max || 0
++            if current_match > existing_match
++              filename_device = device
++            end
++          end
++        end
+         next unless device.is_chosen_platform?(platform) && (found_device.nil? || device.priority > found_device.priority)
+         found_device = device
+       end

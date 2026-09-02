@@ -1,0 +1,32 @@
+diff --git a/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php b/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
+index ecc247d8..0caa98f7 100644
+--- a/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
++++ b/src/PhpSpreadsheet/Writer/Xlsx/FunctionPrefix.php
+@@ -4,7 +4,7 @@ namespace PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+ 
+ class FunctionPrefix
+ {
+-    const XLFNREGEXP = '/(?:_xlfn\.)?((?:_xlws\.)?('
++    const XLFNREGEXP = '/(?<![A-Z0-9._])(?:_xlfn\.)?((?:_xlws\.)?('
+             // functions added with Excel 2010
+         . 'beta[.]dist'
+         . '|beta[.]inv'
+@@ -153,7 +153,7 @@ class FunctionPrefix
+         . '|valuetotext'
+         . '))\s*\(/Umui';
+ 
+-    const XLWSREGEXP = '/(?<!_xlws\.)('
++    const XLWSREGEXP = '/(?<![A-Z0-9._])(_xlfn\.)?('
+         // functions added with Excel 365
+         . 'filter'
+         . '|sort'
+@@ -172,7 +172,7 @@ class FunctionPrefix
+      */
+     protected static function addXlwsPrefix(string $functionString): string
+     {
+-        return (string) preg_replace(self::XLWSREGEXP, '_xlws.$1(', $functionString);
++        return (string) preg_replace(self::XLWSREGEXP, '$1_xlws.$2(', $functionString);
+     }
+ 
+     /**
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/core/lombok/javac/handlers/HandleSuperBuilder.java b/src/core/lombok/javac/handlers/HandleSuperBuilder.java
+index d64daf38..72a1a40f 100644
+--- a/src/core/lombok/javac/handlers/HandleSuperBuilder.java
++++ b/src/core/lombok/javac/handlers/HandleSuperBuilder.java
+@@ -1110,6 +1110,8 @@ public class HandleSuperBuilder extends JavacAnnotationHandler<SuperBuilder> {
+ 				typeParamsForBuilderParameter.append(cloneType(maker, (JCTypeApply)typeParam, source));
+ 			} else if (JCAnnotatedTypeReflect.is(typeParam)) {
+ 				typeParamsForBuilderParameter.append(cloneType(maker, (JCExpression)typeParam, source));
++			} else if (typeParam instanceof JCExpression) {
++				typeParamsForBuilderParameter.append(cloneType(maker, (JCExpression)typeParam, source));
+ 			}
+ 		}
+ 		return typeParamsForBuilderParameter;

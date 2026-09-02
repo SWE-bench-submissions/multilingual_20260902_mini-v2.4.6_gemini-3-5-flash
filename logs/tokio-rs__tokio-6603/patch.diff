@@ -1,0 +1,24 @@
+diff --git a/tokio/src/sync/mpsc/list.rs b/tokio/src/sync/mpsc/list.rs
+index 90d9b828..34a1b18e 100644
+--- a/tokio/src/sync/mpsc/list.rs
++++ b/tokio/src/sync/mpsc/list.rs
+@@ -240,7 +240,17 @@ impl<T> fmt::Debug for Tx<T> {
+ 
+ impl<T> Rx<T> {
+     pub(crate) fn is_empty(&self, tx: &Tx<T>) -> bool {
+-        let block = unsafe { self.head.as_ref() };
++        let mut block = unsafe { self.head.as_ref() };
++        let block_index = block::start_index(self.index);
++
++        while !block.is_at_index(block_index) {
++            if let Some(next_block) = block.load_next(Acquire) {
++                block = unsafe { next_block.as_ref() };
++            } else {
++                return self.len(tx) == 0;
++            }
++        }
++
+         if block.has_value(self.index) {
+             return false;
+         }
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

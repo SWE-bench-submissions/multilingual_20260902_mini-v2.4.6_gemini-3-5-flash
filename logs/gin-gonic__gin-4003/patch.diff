@@ -1,0 +1,18 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/gin.go b/gin.go
+index 5ba1cf6..d1e5dfb 100644
+--- a/gin.go
++++ b/gin.go
+@@ -690,7 +690,11 @@ func (engine *Engine) handleHTTPRequest(c *Context) {
+ 	if engine.HandleMethodNotAllowed {
+ 		// According to RFC 7231 section 6.5.5, MUST generate an Allow header field in response
+ 		// containing a list of the target resource's currently supported methods.
+-		allowed := make([]string, 0, len(t)-1)
++		limit := len(t) - 1
++		if limit < 0 {
++			limit = 0
++		}
++		allowed := make([]string, 0, limit)
+ 		for _, tree := range engine.trees {
+ 			if tree.method == httpMethod {
+ 				continue

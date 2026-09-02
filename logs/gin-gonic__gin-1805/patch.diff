@@ -1,0 +1,22 @@
+diff --git a/routergroup.go b/routergroup.go
+index 297d357..d4d2aaf 100644
+--- a/routergroup.go
++++ b/routergroup.go
+@@ -195,9 +195,13 @@ func (group *RouterGroup) createStaticHandler(relativePath string, fs http.FileS
+ 		// Check if file exists and/or if we have permission to access it
+ 		if _, err := fs.Open(file); err != nil {
+ 			c.Writer.WriteHeader(http.StatusNotFound)
+-			c.handlers = group.engine.allNoRoute
+-			// Reset index
+-			c.index = -1
++			// Set handlers to the current handlers plus the engine's noRoute handlers
++			// to avoid modifying the original handlers slice/array.
++			index := int(c.index)
++			handlers := make(HandlersChain, index+1+len(group.engine.noRoute))
++			copy(handlers, c.handlers[:index+1])
++			copy(handlers[index+1:], group.engine.noRoute)
++			c.handlers = handlers
+ 			return
+ 		}
+ 
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

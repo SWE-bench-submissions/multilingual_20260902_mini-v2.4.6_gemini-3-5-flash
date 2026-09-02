@@ -1,0 +1,29 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/main.c b/src/main.c
+index 97f3844..e312210 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -574,7 +574,10 @@ int main(int argc, char* argv[]) {
+ #ifdef USE_ISATTY
+   if (isatty(STDOUT_FILENO)) {
+ #ifndef WIN32
+-    dumpopts |= JV_PRINT_ISATTY | JV_PRINT_COLOR;
++    dumpopts |= JV_PRINT_ISATTY;
++    if (getenv("NO_COLOR") == NULL) {
++      dumpopts |= JV_PRINT_COLOR;
++    }
+ #else
+   /* Verify we actually have the console, as the NUL device is also regarded as
+      tty.  Windows can handle color if ANSICON (or ConEmu) is installed, or
+@@ -583,8 +586,9 @@ int main(int argc, char* argv[]) {
+     HANDLE con = GetStdHandle(STD_OUTPUT_HANDLE);
+     if (GetConsoleMode(con, &mode)) {
+       dumpopts |= JV_PRINT_ISATTY;
+-      if (getenv("ANSICON") != NULL ||
+-          SetConsoleMode(con, mode | 4/*ENABLE_VIRTUAL_TERMINAL_PROCESSING*/))
++      if (getenv("NO_COLOR") == NULL &&
++          (getenv("ANSICON") != NULL ||
++           SetConsoleMode(con, mode | 4/*ENABLE_VIRTUAL_TERMINAL_PROCESSING*/)))
+         dumpopts |= JV_PRINT_COLOR;
+     }
+ #endif

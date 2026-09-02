@@ -1,0 +1,27 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/py/mpz.c b/py/mpz.c
+index 750664ad9..3113fc020 100644
+--- a/py/mpz.c
++++ b/py/mpz.c
+@@ -1692,6 +1692,10 @@ size_t mpz_as_str_inpl(const mpz_t *i, unsigned int base, const char *prefix, ch
+     char *last_comma = str;
+     bool done;
+     do {
++        if (comma && (s - last_comma) == 3) {
++            *s++ = comma;
++            last_comma = s;
++        }
+         mpz_dig_t *d = dig + ilen;
+         mpz_dbl_dig_t a = 0;
+ 
+@@ -1717,10 +1721,6 @@ size_t mpz_as_str_inpl(const mpz_t *i, unsigned int base, const char *prefix, ch
+                 break;
+             }
+         }
+-        if (comma && (s - last_comma) == 3) {
+-            *s++ = comma;
+-            last_comma = s;
+-        }
+     }
+     while (!done);
+ 

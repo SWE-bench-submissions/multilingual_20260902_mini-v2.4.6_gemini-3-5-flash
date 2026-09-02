@@ -1,0 +1,183 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/admin.go b/admin.go
+index 335b8e8..813379e 100644
+--- a/admin.go
++++ b/admin.go
+@@ -1086,7 +1086,10 @@ func unsyncedConfigAccess(method, path string, body []byte, out io.Writer) error
+ 	if len(body) > 0 {
+ 		err = json.Unmarshal(body, &val)
+ 		if err != nil {
+-			return fmt.Errorf("decoding request body: %v", err)
++			return APIError{
++				HTTPStatus: http.StatusBadRequest,
++				Err:        fmt.Errorf("decoding request body: %v", err),
++			}
+ 		}
+ 	}
+ 
+@@ -1094,12 +1097,18 @@ func unsyncedConfigAccess(method, path string, body []byte, out io.Writer) error
+ 
+ 	cleanPath := strings.Trim(path, "/")
+ 	if cleanPath == "" {
+-		return fmt.Errorf("no traversable path")
++		return APIError{
++			HTTPStatus: http.StatusBadRequest,
++			Err:        fmt.Errorf("no traversable path"),
++		}
+ 	}
+ 
+ 	parts := strings.Split(cleanPath, "/")
+ 	if len(parts) == 0 {
+-		return fmt.Errorf("path missing")
++		return APIError{
++			HTTPStatus: http.StatusBadRequest,
++			Err:        fmt.Errorf("path missing"),
++		}
+ 	}
+ 
+ 	// A path that ends with "..." implies:
+@@ -1130,11 +1139,16 @@ traverseLoop:
+ 					idxStr := parts[len(parts)-1]
+ 					idx, err = strconv.Atoi(idxStr)
+ 					if err != nil {
+-						return fmt.Errorf("[%s] invalid array index '%s': %v",
+-							path, idxStr, err)
++						return APIError{
++							HTTPStatus: http.StatusBadRequest,
++							Err:        fmt.Errorf("[%s] invalid array index '%s': %v", path, idxStr, err),
++						}
+ 					}
+ 					if idx < 0 || idx >= len(arr) {
+-						return fmt.Errorf("[%s] array index out of bounds: %s", path, idxStr)
++						return APIError{
++							HTTPStatus: http.StatusNotFound,
++							Err:        fmt.Errorf("[%s] array index out of bounds: %s", path, idxStr),
++						}
+ 					}
+ 				}
+ 
+@@ -1142,13 +1156,19 @@ traverseLoop:
+ 				case http.MethodGet:
+ 					err = enc.Encode(arr[idx])
+ 					if err != nil {
+-						return fmt.Errorf("encoding config: %v", err)
++						return APIError{
++							HTTPStatus: http.StatusInternalServerError,
++							Err:        fmt.Errorf("encoding config: %v", err),
++						}
+ 					}
+ 				case http.MethodPost:
+ 					if ellipses {
+ 						valArray, ok := val.([]any)
+ 						if !ok {
+-							return fmt.Errorf("final element is not an array")
++							return APIError{
++								HTTPStatus: http.StatusBadRequest,
++								Err:        fmt.Errorf("final element is not an array"),
++							}
+ 						}
+ 						v[part] = append(arr, valArray...)
+ 					} else {
+@@ -1166,7 +1186,10 @@ traverseLoop:
+ 				case http.MethodDelete:
+ 					v[part] = append(arr[:idx], arr[idx+1:]...)
+ 				default:
+-					return fmt.Errorf("unrecognized method %s", method)
++					return APIError{
++						HTTPStatus: http.StatusBadRequest,
++						Err:        fmt.Errorf("unrecognized method %s", method),
++					}
+ 				}
+ 				break traverseLoop
+ 			}
+@@ -1176,7 +1199,10 @@ traverseLoop:
+ 				case http.MethodGet:
+ 					err = enc.Encode(v[part])
+ 					if err != nil {
+-						return fmt.Errorf("encoding config: %v", err)
++						return APIError{
++							HTTPStatus: http.StatusInternalServerError,
++							Err:        fmt.Errorf("encoding config: %v", err),
++						}
+ 					}
+ 				case http.MethodPost:
+ 					// if the part is an existing list, POST appends to
+@@ -1185,7 +1211,10 @@ traverseLoop:
+ 						if ellipses {
+ 							valArray, ok := val.([]any)
+ 							if !ok {
+-								return fmt.Errorf("final element is not an array")
++								return APIError{
++									HTTPStatus: http.StatusBadRequest,
++									Err:        fmt.Errorf("final element is not an array"),
++								}
+ 							}
+ 							v[part] = append(arr, valArray...)
+ 						} else {
+@@ -1196,18 +1225,33 @@ traverseLoop:
+ 					}
+ 				case http.MethodPut:
+ 					if _, ok := v[part]; ok {
+-						return fmt.Errorf("[%s] key already exists: %s", path, part)
++						return APIError{
++							HTTPStatus: http.StatusConflict,
++							Err:        fmt.Errorf("[%s] key already exists: %s", path, part),
++						}
+ 					}
+ 					v[part] = val
+ 				case http.MethodPatch:
+ 					if _, ok := v[part]; !ok {
+-						return fmt.Errorf("[%s] key does not exist: %s", path, part)
++						return APIError{
++							HTTPStatus: http.StatusNotFound,
++							Err:        fmt.Errorf("[%s] key does not exist: %s", path, part),
++						}
+ 					}
+ 					v[part] = val
+ 				case http.MethodDelete:
++					if _, ok := v[part]; !ok {
++						return APIError{
++							HTTPStatus: http.StatusNotFound,
++							Err:        fmt.Errorf("[%s] key does not exist: %s", path, part),
++						}
++					}
+ 					delete(v, part)
+ 				default:
+-					return fmt.Errorf("unrecognized method %s", method)
++					return APIError{
++						HTTPStatus: http.StatusBadRequest,
++						Err:        fmt.Errorf("unrecognized method %s", method),
++					}
+ 				}
+ 			} else {
+ 				// if we are "PUTting" a new resource, the key(s) in its path
+@@ -1222,17 +1266,24 @@ traverseLoop:
+ 		case []any:
+ 			partInt, err := strconv.Atoi(part)
+ 			if err != nil {
+-				return fmt.Errorf("[/%s] invalid array index '%s': %v",
+-					strings.Join(parts[:i+1], "/"), part, err)
++				return APIError{
++					HTTPStatus: http.StatusBadRequest,
++					Err:        fmt.Errorf("[/%s] invalid array index '%s': %v", strings.Join(parts[:i+1], "/"), part, err),
++				}
+ 			}
+ 			if partInt < 0 || partInt >= len(v) {
+-				return fmt.Errorf("[/%s] array index out of bounds: %s",
+-					strings.Join(parts[:i+1], "/"), part)
++				return APIError{
++					HTTPStatus: http.StatusNotFound,
++					Err:        fmt.Errorf("[/%s] array index out of bounds: %s", strings.Join(parts[:i+1], "/"), part),
++				}
+ 			}
+ 			ptr = v[partInt]
+ 
+ 		default:
+-			return fmt.Errorf("invalid traversal path at: %s", strings.Join(parts[:i+1], "/"))
++			return APIError{
++				HTTPStatus: http.StatusNotFound,
++				Err:        fmt.Errorf("invalid traversal path at: %s", strings.Join(parts[:i+1], "/")),
++			}
+ 		}
+ 	}
+ 

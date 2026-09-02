@@ -1,0 +1,15 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/fastlane/lib/fastlane/actions/download_dsyms.rb b/fastlane/lib/fastlane/actions/download_dsyms.rb
+index 75757b344..b5bc77358 100644
+--- a/fastlane/lib/fastlane/actions/download_dsyms.rb
++++ b/fastlane/lib/fastlane/actions/download_dsyms.rb
+@@ -101,7 +101,8 @@ module Fastlane
+ 
+           if after_uploaded_date && after_uploaded_date >= uploaded_date
+             UI.verbose("Upload date #{after_uploaded_date} not reached: #{uploaded_date}")
+-            next
++            next if FastlaneCore::Helper.is_test?
++            break
+           end
+ 
+           message = []

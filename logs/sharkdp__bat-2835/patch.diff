@@ -1,0 +1,120 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/printer.rs b/src/printer.rs
+index cb80edc..1aac51b 100644
+--- a/src/printer.rs
++++ b/src/printer.rs
+@@ -381,16 +381,106 @@ impl<'a> Printer for InteractivePrinter<'a> {
+             self.print_header_component_indent(handle)?;
+ 
+             match component {
+-                StyleComponent::HeaderFilename => writeln!(
+-                    handle,
+-                    "{}{}{}",
+-                    description
++                StyleComponent::HeaderFilename => {
++                    let kind_part = description
+                         .kind()
+                         .map(|kind| format!("{}: ", kind))
+-                        .unwrap_or_else(|| "".into()),
+-                    self.colors.header_value.paint(description.title()),
+-                    mode
+-                ),
++                        .unwrap_or_else(|| "".into());
++                    let title_part = description.title();
++
++                    if matches!(self.config.wrapping_mode, WrappingMode::Character) {
++                        let prefix_width = if self.config.style_components.grid() {
++                            if self.panel_width > 0 {
++                                self.panel_width + 2
++                            } else {
++                                0
++                            }
++                        } else {
++                            self.panel_width
++                        };
++
++                        let max_width = self.config.term_width.saturating_sub(prefix_width);
++
++                        if max_width >= 10 {
++                            let mut lines: Vec<(String, String, String)> =
++                                vec![(String::new(), String::new(), String::new())];
++                            let mut current_line_width = 0;
++
++                            for c in kind_part.chars() {
++                                let cw = c.width().unwrap_or(0);
++                                if current_line_width + cw > max_width && {
++                                    let last = lines.last().unwrap();
++                                    !last.0.is_empty() || !last.1.is_empty() || !last.2.is_empty()
++                                } {
++                                    lines.push((String::new(), String::new(), String::new()));
++                                    current_line_width = 0;
++                                }
++                                lines.last_mut().unwrap().0.push(c);
++                                current_line_width += cw;
++                            }
++
++                            for c in title_part.chars() {
++                                let cw = c.width().unwrap_or(0);
++                                if current_line_width + cw > max_width && {
++                                    let last = lines.last().unwrap();
++                                    !last.0.is_empty() || !last.1.is_empty() || !last.2.is_empty()
++                                } {
++                                    lines.push((String::new(), String::new(), String::new()));
++                                    current_line_width = 0;
++                                }
++                                lines.last_mut().unwrap().1.push(c);
++                                current_line_width += cw;
++                            }
++
++                            for c in mode.chars() {
++                                let cw = c.width().unwrap_or(0);
++                                if current_line_width + cw > max_width && {
++                                    let last = lines.last().unwrap();
++                                    !last.0.is_empty() || !last.1.is_empty() || !last.2.is_empty()
++                                } {
++                                    lines.push((String::new(), String::new(), String::new()));
++                                    current_line_width = 0;
++                                }
++                                lines.last_mut().unwrap().2.push(c);
++                                current_line_width += cw;
++                            }
++
++                            for (i, line) in lines.iter().enumerate() {
++                                if i > 0 {
++                                    self.print_header_component_indent(handle)?;
++                                }
++                                write!(
++                                    handle,
++                                    "{}{}{}\n",
++                                    line.0,
++                                    if line.1.is_empty() {
++                                        "".into()
++                                    } else {
++                                        self.colors.header_value.paint(&line.1).to_string()
++                                    },
++                                    line.2
++                                )?;
++                            }
++                            Ok(())
++                        } else {
++                            writeln!(
++                                handle,
++                                "{}{}{}",
++                                kind_part,
++                                self.colors.header_value.paint(title_part),
++                                mode
++                            )
++                        }
++                    } else {
++                        writeln!(
++                            handle,
++                            "{}{}{}",
++                            kind_part,
++                            self.colors.header_value.paint(title_part),
++                            mode
++                        )
++                    }
++                }
+ 
+                 StyleComponent::HeaderFilesize => {
+                     let bsize = metadata

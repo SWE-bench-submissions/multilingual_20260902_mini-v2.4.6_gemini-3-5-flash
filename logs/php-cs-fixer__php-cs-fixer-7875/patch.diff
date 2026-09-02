@@ -1,0 +1,59 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/Fixer/Whitespace/StatementIndentationFixer.php b/src/Fixer/Whitespace/StatementIndentationFixer.php
+index 783ec5063..e46d0f457 100644
+--- a/src/Fixer/Whitespace/StatementIndentationFixer.php
++++ b/src/Fixer/Whitespace/StatementIndentationFixer.php
+@@ -577,6 +577,41 @@ private function findStatementEndIndex(Tokens $tokens, int $index, int $parentSc
+     {
+         $endIndex = null;
+ 
++        $commaIsStatementSeparator = false;
++        $parentScopeEndToken = $tokens[$parentScopeEndIndex] ?? null;
++        if (null !== $parentScopeEndToken) {
++            if ($parentScopeEndToken->equalsAny([')', ']'])) {
++                $commaIsStatementSeparator = true;
++            } elseif ($parentScopeEndToken->isGivenKind([
++                CT::T_DESTRUCTURING_SQUARE_BRACE_CLOSE,
++                CT::T_ARRAY_SQUARE_BRACE_CLOSE,
++                CT::T_ATTRIBUTE_CLOSE,
++                CT::T_GROUP_IMPORT_BRACE_CLOSE,
++            ])) {
++                $commaIsStatementSeparator = true;
++            } elseif ($parentScopeEndToken->equals('}')) {
++                $parentScopeStartIndex = $tokens->findBlockStart(Tokens::BLOCK_TYPE_CURLY_BRACE, $parentScopeEndIndex);
++                $prevMeaningful = $tokens->getPrevMeaningfulToken($parentScopeStartIndex);
++                if (null !== $prevMeaningful && $tokens[$prevMeaningful]->equals(')')) {
++                    $parenStart = $tokens->findBlockStart(Tokens::BLOCK_TYPE_PARENTHESIS_BRACE, $prevMeaningful);
++                    $prevMeaningful = $tokens->getPrevMeaningfulToken($parenStart);
++                }
++                if (null !== $prevMeaningful && $tokens[$prevMeaningful]->isGivenKind(T_MATCH)) {
++                    $commaIsStatementSeparator = true;
++                }
++            } elseif ($parentScopeEndToken->equals(';')) {
++                for ($i = $index; $i >= 0; --$i) {
++                    if ($tokens[$i]->isGivenKind(CT::T_USE_TRAIT)) {
++                        $commaIsStatementSeparator = true;
++                        break;
++                    }
++                    if ($tokens[$i]->equalsAny([';', '{', '}'])) {
++                        break;
++                    }
++                }
++            }
++        }
++
+         $ifLevel = 0;
+         $doWhileLevel = 0;
+         for ($searchEndIndex = $index; $searchEndIndex <= $parentScopeEndIndex; ++$searchEndIndex) {
+@@ -610,7 +645,10 @@ private function findStatementEndIndex(Tokens $tokens, int $index, int $parentSc
+                 $searchEndToken = $tokens[$searchEndIndex];
+             }
+ 
+-            if (!$searchEndToken->equalsAny([';', ',', '}', [T_CLOSE_TAG]])) {
++            $isStatementEnd = $searchEndToken->equalsAny([';', '}', [T_CLOSE_TAG]])
++                || ($commaIsStatementSeparator && $searchEndToken->equals(','));
++
++            if (!$isStatementEnd) {
+                 continue;
+             }
+ 

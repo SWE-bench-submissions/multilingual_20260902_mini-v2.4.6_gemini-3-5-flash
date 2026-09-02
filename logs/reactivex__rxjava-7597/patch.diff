@@ -1,0 +1,39 @@
+diff --git a/src/main/java/io/reactivex/rxjava3/internal/operators/flowable/FlowableSwitchMap.java b/src/main/java/io/reactivex/rxjava3/internal/operators/flowable/FlowableSwitchMap.java
+index 4d4521c65..f8eb9ef57 100644
+--- a/src/main/java/io/reactivex/rxjava3/internal/operators/flowable/FlowableSwitchMap.java
++++ b/src/main/java/io/reactivex/rxjava3/internal/operators/flowable/FlowableSwitchMap.java
+@@ -380,9 +380,14 @@ public final class FlowableSwitchMap<T, R> extends AbstractFlowableWithUpstream<
+         public void onNext(R t) {
+             SwitchMapSubscriber<T, R> p = parent;
+             if (index == p.unique) {
+-                if (fusionMode == QueueSubscription.NONE && !queue.offer(t)) {
+-                    onError(new QueueOverflowException());
+-                    return;
++                if (fusionMode == QueueSubscription.NONE) {
++                    SimpleQueue<R> q = queue;
++                    if (q != null) {
++                        if (!q.offer(t)) {
++                            onError(new QueueOverflowException());
++                            return;
++                        }
++                    }
+                 }
+                 p.drain();
+             }
+diff --git a/src/main/java/io/reactivex/rxjava3/internal/operators/observable/ObservableSwitchMap.java b/src/main/java/io/reactivex/rxjava3/internal/operators/observable/ObservableSwitchMap.java
+index e213352a0..2fe093cd2 100644
+--- a/src/main/java/io/reactivex/rxjava3/internal/operators/observable/ObservableSwitchMap.java
++++ b/src/main/java/io/reactivex/rxjava3/internal/operators/observable/ObservableSwitchMap.java
+@@ -351,7 +351,10 @@ public final class ObservableSwitchMap<T, R> extends AbstractObservableWithUpstr
+         public void onNext(R t) {
+             if (index == parent.unique) {
+                 if (t != null) {
+-                    queue.offer(t);
++                    SimpleQueue<R> q = queue;
++                    if (q != null) {
++                        q.offer(t);
++                    }
+                 }
+                 parent.drain();
+             }
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

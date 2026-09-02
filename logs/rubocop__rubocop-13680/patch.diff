@@ -1,0 +1,26 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/rubocop/cop/style/redundant_line_continuation.rb b/lib/rubocop/cop/style/redundant_line_continuation.rb
+index 92a42af0f..11e5210d7 100644
+--- a/lib/rubocop/cop/style/redundant_line_continuation.rb
++++ b/lib/rubocop/cop/style/redundant_line_continuation.rb
+@@ -73,10 +73,17 @@ module RuboCop
+         LINE_CONTINUATION_PATTERN = /(\\\n)/.freeze
+         ALLOWED_STRING_TOKENS = %i[tSTRING tSTRING_CONTENT].freeze
+         ARGUMENT_TYPES = %i[
+-          kDEF kFALSE kNIL kSELF kTRUE tCONSTANT tCVAR tFLOAT tGVAR tIDENTIFIER tINTEGER tIVAR
+-          tLBRACK tLCURLY tLPAREN_ARG tSTRING tSTRING_BEG tSYMBOL tXSTRING_BEG
++          kBEGIN kBREAK kCASE kCLASS kDEF kDEFINED kFALSE kFOR kIF kIF_MOD kMODULE kNEXT kNIL
++          kNOT kREDO kRETRY kRETURN kSELF kSUPER kTRUE kUNLESS kUNLESS_MOD kUNTIL kUNTIL_MOD
++          kWHILE kWHILE_MOD kYIELD k__ENCODING__ k__FILE__ k__LINE__
++          tAMPER tBANG tCHARACTER tCOLON3 tCONSTANT tCVAR tDSTAR tFLOAT tGVAR tIDENTIFIER
++          tIMAGINARY tINTEGER tIVAR tLABEL tLAMBDA tLBRACK tLCURLY tLPAREN_ARG tQSYMBOLS_BEG
++          tQWORDS_BEG tRATIONAL tREGEXP_BEG tSTAR tSTRING tSTRING_BEG tSYMBEG tSYMBOL
++          tSYMBOLS_BEG tTILDE tUNARY_NUM tWORDS_BEG tXSTRING_BEG
++        ].freeze
++        ARGUMENT_TAKING_FLOW_TOKEN_TYPES = %i[
++          kBREAK kDEFINED kNEXT kRETURN kSUPER kYIELD tIDENTIFIER
+         ].freeze
+-        ARGUMENT_TAKING_FLOW_TOKEN_TYPES = %i[tIDENTIFIER kRETURN kBREAK kNEXT kYIELD].freeze
+ 
+         def on_new_investigation
+           return unless processed_source.ast

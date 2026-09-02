@@ -1,0 +1,14 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/faker/default/internet.rb b/lib/faker/default/internet.rb
+index 688b9f89..b75bba6a 100644
+--- a/lib/faker/default/internet.rb
++++ b/lib/faker/default/internet.rb
+@@ -65,7 +65,7 @@ module Faker
+         with_locale(:en) do
+           case specifier
+           when ::String
+-            names = specifier&.gsub("'", '')&.split
++            names = specifier&.gsub("'", '')&.split(/[^[[:word:]]]+/)&.reject(&:empty?)
+             shuffled_names = shuffle(names)
+ 
+             return shuffled_names.join(sample(separators)).downcase

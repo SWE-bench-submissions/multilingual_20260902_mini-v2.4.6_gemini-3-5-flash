@@ -1,0 +1,26 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/tokio/src/io/poll_evented.rs b/tokio/src/io/poll_evented.rs
+index 44e68a2a..089a4483 100644
+--- a/tokio/src/io/poll_evented.rs
++++ b/tokio/src/io/poll_evented.rs
+@@ -207,3 +207,6 @@ impl<E: Source> Drop for PollEvented<E> {
+         }
+     }
+ }
++
++impl<E: Source + std::panic::UnwindSafe> std::panic::UnwindSafe for PollEvented<E> {}
++impl<E: Source + std::panic::RefUnwindSafe> std::panic::RefUnwindSafe for PollEvented<E> {}
+diff --git a/tokio/src/signal/reusable_box.rs b/tokio/src/signal/reusable_box.rs
+index 796fa210..d0310c48 100644
+--- a/tokio/src/signal/reusable_box.rs
++++ b/tokio/src/signal/reusable_box.rs
+@@ -150,6 +150,9 @@ impl<T> fmt::Debug for ReusableBoxFuture<T> {
+     }
+ }
+ 
++impl<T> std::panic::UnwindSafe for ReusableBoxFuture<T> {}
++impl<T> std::panic::RefUnwindSafe for ReusableBoxFuture<T> {}
++
+ #[cfg(test)]
+ mod test {
+     use super::ReusableBoxFuture;

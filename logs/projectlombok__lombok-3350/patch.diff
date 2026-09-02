@@ -1,0 +1,124 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/src/core/lombok/ConfigurationKeys.java b/src/core/lombok/ConfigurationKeys.java
+index 22d5a4c5..da64de02 100644
+--- a/src/core/lombok/ConfigurationKeys.java
++++ b/src/core/lombok/ConfigurationKeys.java
+@@ -98,11 +98,12 @@ public class ConfigurationKeys {
+ 	public static final ConfigurationKey<Boolean> ADD_SUPPRESSWARNINGS_ANNOTATIONS = new ConfigurationKey<Boolean>("lombok.addSuppressWarnings", "Generate @java.lang.SuppressWarnings(\"all\") on all generated code (default: true).") {};
+ 	
+ 	/**
+-	 * lombok configuration: {@code lombok.addNullAnnotations = }one of: [{@code none}, {@code javax}, {@code eclipse}, {@code jetbrains}, {@code netbeans}, {@code androidx}, {@code android.support}, {@code checkerframework}, {@code findbugs}, {@code spring}, {@code JML}, or a custom set of fully qualified annotation types].
++	 * lombok configuration: {@code lombok.addNullAnnotations = }one of: [{@code none}, {@code javax}, {@code jakarta}, {@code eclipse}, {@code jetbrains}, {@code netbeans}, {@code androidx}, {@code android.support}, {@code checkerframework}, {@code findbugs}, {@code spring}, {@code JML}, or a custom set of fully qualified annotation types].
+ 	 * 
+ 	 * Lombok generally copies relevant nullity annotations from your source code to the right places. However, sometimes lombok generates code where the nullability of some node is not dependent on something in your source code. You can configure lombok to add an appropriate nullity annotation in this case.<ul>
+ 	 * <li>{@code none} (the default) - no annotations are added.</li>
+ 	 * <li>{@code javax} - The annotations {@code javax.annotation.NonNull} and {@code javax.annotation.Nullable} are used.</li>
++	 * <li>{@code jakarta} - The annotations {@code jakarta.annotation.Nonnull} and {@code jakarta.annotation.Nullable} are used.</li>
+ 	 * <li>{@code eclipse} - The annotations {@code org.eclipse.jdt.annotation.NonNull} and {@code org.eclipse.jdt.annotation.Nullable} are used.</li>
+ 	 * <li>{@code jetbrains} - The annotations {@code org.jetbrains.annotations.NotNull} and {@code org.jetbrains.annotations.Nullable} are used.</li>
+ 	 * <li>{@code netbeans} - The annotations {@code org.netbeans.api.annotations.common.NonNull} and {@code org.netbeans.api.annotations.common.NullAllowed} are used.</li>
+diff --git a/src/core/lombok/core/configuration/NullAnnotationLibrary.java b/src/core/lombok/core/configuration/NullAnnotationLibrary.java
+index e8a07721..d9c5a988 100644
+--- a/src/core/lombok/core/configuration/NullAnnotationLibrary.java
++++ b/src/core/lombok/core/configuration/NullAnnotationLibrary.java
+@@ -63,6 +63,7 @@ public final class NullAnnotationLibrary implements ConfigurationValueType {
+ 	
+ 	public static final NullAnnotationLibrary NONE = new NullAnnotationLibrary("none", null, null, false);
+ 	public static final NullAnnotationLibrary JAVAX = new NullAnnotationLibrary("javax", "javax.annotation.Nonnull", "javax.annotation.Nullable", false);
++	public static final NullAnnotationLibrary JAKARTA = new NullAnnotationLibrary("jakarta", "jakarta.annotation.Nonnull", "jakarta.annotation.Nullable", false);
+ 	public static final NullAnnotationLibrary ECLIPSE = new NullAnnotationLibrary("eclipse", "org.eclipse.jdt.annotation.NonNull", "org.eclipse.jdt.annotation.Nullable", true);
+ 	public static final NullAnnotationLibrary JETBRAINS = new NullAnnotationLibrary("jetbrains", "org.jetbrains.annotations.NotNull", "org.jetbrains.annotations.Nullable", false);
+ 	public static final NullAnnotationLibrary NETBEANS = new NullAnnotationLibrary("netbeans", "org.netbeans.api.annotations.common.NonNull", "org.netbeans.api.annotations.common.NullAllowed", false);
+diff --git a/src/core/lombok/core/handlers/HandlerUtil.java b/src/core/lombok/core/handlers/HandlerUtil.java
+index 5e68f619..06fd3a87 100644
+--- a/src/core/lombok/core/handlers/HandlerUtil.java
++++ b/src/core/lombok/core/handlers/HandlerUtil.java
+@@ -103,6 +103,7 @@ public class HandlerUtil {
+ 			"io.micrometer.core.lang.NonNull",
+ 			"io.reactivex.annotations.NonNull",
+ 			"io.reactivex.rxjava3.annotations.NonNull",
++			"jakarta.annotation.Nonnull",
+ 			"javax.annotation.Nonnull",
+ 			// "javax.validation.constraints.NotNull", // The field might contain a null value until it is persisted.
+ 			"libcore.util.NonNull",
+@@ -160,6 +161,8 @@ public class HandlerUtil {
+ 			"io.reactivex.annotations.Nullable",
+ 			"io.reactivex.rxjava3.annotations.NonNull",
+ 			"io.reactivex.rxjava3.annotations.Nullable",
++			"jakarta.annotation.Nonnull",
++			"jakarta.annotation.Nullable",
+ 			"javax.annotation.CheckForNull",
+ 			"javax.annotation.Nonnull",
+ 			"javax.annotation.Nonnull",
+diff --git a/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java b/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
+index 9af88937..714b35d1 100644
+--- a/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
++++ b/src/core/lombok/eclipse/handlers/EclipseHandlerUtil.java
+@@ -813,6 +813,7 @@ public class EclipseHandlerUtil {
+ 		if (avd.annotations == null) return EMPTY_ANNOTATIONS_ARRAY;
+ 		List<Annotation> result = new ArrayList<Annotation>();
+ 		List<TypeName> configuredCopyable = node.getAst().readConfiguration(ConfigurationKeys.COPYABLE_ANNOTATIONS);
++		NullAnnotationLibrary addNullAnnotations = node.getAst().readConfiguration(ConfigurationKeys.ADD_NULL_ANNOTATIONS);
+ 		
+ 		for (Annotation annotation : avd.annotations) {
+ 			TypeReference typeRef = annotation.type;
+@@ -825,8 +826,18 @@ public class EclipseHandlerUtil {
+ 				}
+ 				if (!match) for (String bn : BASE_COPYABLE_ANNOTATIONS) if (typeMatches(bn, node, typeRef)) {
+ 					result.add(annotation);
++					match = true;
+ 					break;
+ 				}
++				if (!match && addNullAnnotations != null) {
++					String nonNull = addNullAnnotations.getNonNullAnnotation();
++					String nullable = addNullAnnotations.getNullableAnnotation();
++					if (nonNull != null && typeMatches(nonNull, node, typeRef)) {
++						result.add(annotation);
++					} else if (nullable != null && typeMatches(nullable, node, typeRef)) {
++						result.add(annotation);
++					}
++				}
+ 			}
+ 		}
+ 		return result.toArray(EMPTY_ANNOTATIONS_ARRAY);
+diff --git a/src/core/lombok/javac/handlers/JavacHandlerUtil.java b/src/core/lombok/javac/handlers/JavacHandlerUtil.java
+index ac947581..bf12d7cd 100644
+--- a/src/core/lombok/javac/handlers/JavacHandlerUtil.java
++++ b/src/core/lombok/javac/handlers/JavacHandlerUtil.java
+@@ -1712,10 +1712,17 @@ public class JavacHandlerUtil {
+ 		if (annoName == null) return List.nil();
+ 		
+ 		java.util.List<TypeName> configuredCopyable = node.getAst().readConfiguration(ConfigurationKeys.COPYABLE_ANNOTATIONS);
++		NullAnnotationLibrary addNullAnnotations = node.getAst().readConfiguration(ConfigurationKeys.ADD_NULL_ANNOTATIONS);
+ 		
+ 		if (!annoName.isEmpty()) {
+ 			for (TypeName cn : configuredCopyable) if (cn != null && typeMatches(cn.toString(), node, annoName)) return List.of(anno);
+ 			for (String bn : BASE_COPYABLE_ANNOTATIONS) if (typeMatches(bn, node, annoName)) return List.of(anno);
++			if (addNullAnnotations != null) {
++				String nonNull = addNullAnnotations.getNonNullAnnotation();
++				String nullable = addNullAnnotations.getNullableAnnotation();
++				if (nonNull != null && typeMatches(nonNull, node, annoName)) return List.of(anno);
++				if (nullable != null && typeMatches(nullable, node, annoName)) return List.of(anno);
++			}
+ 		}
+ 
+ 		ListBuffer<JCAnnotation> result = new ListBuffer<JCAnnotation>();
+@@ -1731,8 +1738,18 @@ public class JavacHandlerUtil {
+ 				}
+ 				if (!match) for (String bn : BASE_COPYABLE_ANNOTATIONS) if (typeMatches(bn, node, annotationTypeName)) {
+ 					result.append(annotation);
++					match = true;
+ 					break;
+ 				}
++				if (!match && addNullAnnotations != null) {
++					String nonNull = addNullAnnotations.getNonNullAnnotation();
++					String nullable = addNullAnnotations.getNullableAnnotation();
++					if (nonNull != null && typeMatches(nonNull, node, annotationTypeName)) {
++						result.append(annotation);
++					} else if (nullable != null && typeMatches(nullable, node, annotationTypeName)) {
++						result.append(annotation);
++					}
++				}
+ 			}
+ 		}
+ 		return result.toList();

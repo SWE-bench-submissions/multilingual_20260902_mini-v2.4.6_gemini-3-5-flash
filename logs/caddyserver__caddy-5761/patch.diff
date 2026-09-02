@@ -1,0 +1,74 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/caddyconfig/caddyfile/lexer.go b/caddyconfig/caddyfile/lexer.go
+index 47aaa03..e594f65 100644
+--- a/caddyconfig/caddyfile/lexer.go
++++ b/caddyconfig/caddyfile/lexer.go
+@@ -138,29 +138,33 @@ func (l *lexer) next() (bool, error) {
+ 
+ 		// detect whether we have the start of a heredoc
+ 		if !inHeredoc && !heredocEscaped && len(val) > 1 && string(val[:2]) == "<<" {
+-			if ch == '<' {
+-				return false, fmt.Errorf("too many '<' for heredoc on line #%d; only use two, for example <<END", l.line)
+-			}
+-			if ch == '\r' {
+-				continue
+-			}
+-			// after hitting a newline, we know that the heredoc marker
+-			// is the characters after the two << and the newline.
+-			// we reset the val because the heredoc is syntax we don't
+-			// want to keep.
+-			if ch == '\n' {
+-				heredocMarker = string(val[2:])
+-				if !heredocMarkerRegexp.Match([]byte(heredocMarker)) {
+-					return false, fmt.Errorf("heredoc marker on line #%d must contain only alpha-numeric characters, dashes and underscores; got '%s'", l.line, heredocMarker)
++			if len(val) == 2 && ch != '<' && ch != '\r' && !isHeredocMarkerChar(ch) {
++				// Not a heredoc (e.g. template delimiters "<<" and ">>")
++			} else {
++				if ch == '<' {
++					return false, fmt.Errorf("too many '<' for heredoc on line #%d; only use two, for example <<END", l.line)
+ 				}
+-
+-				inHeredoc = true
+-				l.skippedLines++
+-				val = nil
++				if ch == '\r' {
++					continue
++				}
++				// after hitting a newline, we know that the heredoc marker
++				// is the characters after the two << and the newline.
++				// we reset the val because the heredoc is syntax we don't
++				// want to keep.
++				if ch == '\n' {
++					heredocMarker = string(val[2:])
++					if !heredocMarkerRegexp.Match([]byte(heredocMarker)) {
++						return false, fmt.Errorf("heredoc marker on line #%d must contain only alpha-numeric characters, dashes and underscores; got '%s'", l.line, heredocMarker)
++					}
++
++					inHeredoc = true
++					l.skippedLines++
++					val = nil
++					continue
++				}
++				val = append(val, ch)
+ 				continue
+ 			}
+-			val = append(val, ch)
+-			continue
+ 		}
+ 
+ 		// if we're in a heredoc, all characters are read as-is
+@@ -339,6 +343,14 @@ func (t Token) NumLineBreaks() int {
+ 
+ var heredocMarkerRegexp = regexp.MustCompile("^[A-Za-z0-9_-]+$")
+ 
++func isHeredocMarkerChar(ch rune) bool {
++	return (ch >= 'a' && ch <= 'z') ||
++		(ch >= 'A' && ch <= 'Z') ||
++		(ch >= '0' && ch <= '9') ||
++		ch == '_' ||
++		ch == '-'
++}
++
+ // isNextOnNewLine tests whether t2 is on a different line from t1
+ func isNextOnNewLine(t1, t2 Token) bool {
+ 	// If the second token is from a different file,

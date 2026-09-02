@@ -1,0 +1,32 @@
+diff --git a/src/Illuminate/View/Compilers/BladeCompiler.php b/src/Illuminate/View/Compilers/BladeCompiler.php
+index a7bb59e2bc..5e4a263c19 100644
+--- a/src/Illuminate/View/Compilers/BladeCompiler.php
++++ b/src/Illuminate/View/Compilers/BladeCompiler.php
+@@ -446,9 +446,23 @@ protected function compileComponentTags($value)
+      */
+     protected function restoreRawContent($result)
+     {
+-        $result = preg_replace_callback('/'.$this->getRawPlaceholder('(\d+)').'/', function ($matches) {
+-            return $this->rawBlocks[$matches[1]];
+-        }, $result);
++        $rawBlocksCount = count($this->rawBlocks);
++
++        for ($i = 0; $i < $rawBlocksCount; $i++) {
++            $result = preg_replace_callback('/(\?>)?'.$this->getRawPlaceholder('(\d+)').'/', function ($matches) {
++                $value = $this->rawBlocks[$matches[2]];
++
++                if (($matches[1] ?? '') === '?>') {
++                    if (str_starts_with($value, "\r\n")) {
++                        $value = "\r\n".$value;
++                    } elseif (str_starts_with($value, "\n")) {
++                        $value = "\n".$value;
++                    }
++                }
++
++                return ($matches[1] ?? '').$value;
++            }, $result, 1);
++        }
+ 
+         $this->rawBlocks = [];
+ 
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

@@ -1,0 +1,70 @@
+diff --git a/src/db.c b/src/db.c
+index 8a90d321..af1ce9b1 100644
+--- a/src/db.c
++++ b/src/db.c
+@@ -1602,7 +1602,7 @@ int getKeysUsingLegacyRangeSpec(struct redisCommand *cmd, robj **argv, int argc,
+ 
+     if (cmd->legacy_range_key_spec.begin_search_type == KSPEC_BS_INVALID) {
+         result->numkeys = 0;
+-        return 0;
++        return -1;
+     }
+ 
+     first = cmd->legacy_range_key_spec.bs.index.pos;
+@@ -1626,7 +1626,7 @@ int getKeysUsingLegacyRangeSpec(struct redisCommand *cmd, robj **argv, int argc,
+              * an arity or syntax error. */
+             if (cmd->flags & CMD_MODULE || cmd->arity < 0) {
+                 result->numkeys = 0;
+-                return 0;
++                return -1;
+             } else {
+                 serverPanic("Redis built-in command declared keys positions not matching the arity requirements.");
+             }
+@@ -1683,9 +1683,9 @@ int genericGetKeys(int storeKeyOfs, int keyCountOfs, int firstKeyOfs, int keySte
+     num = atoi(argv[keyCountOfs]->ptr);
+     /* Sanity check. Don't return any key if the command is going to
+      * reply with syntax error. (no input keys). */
+-    if (num < 1 || num > (argc - firstKeyOfs)/keyStep) {
++    if (num < 0 || num > (argc - firstKeyOfs)/keyStep) {
+         result->numkeys = 0;
+-        return 0;
++        return -1;
+     }
+ 
+     int numkeys = storeKeyOfs ? num + 1 : num;
+@@ -1910,7 +1910,7 @@ int xreadGetKeys(struct redisCommand *cmd, robj **argv, int argc, getKeysResult
+     /* Syntax error. */
+     if (streams_pos == -1 || num == 0 || num % 2 != 0) {
+         result->numkeys = 0;
+-        return 0;
++        return -1;
+     }
+     num /= 2; /* We have half the keys as there are arguments because
+                  there are also the IDs, one per key. */
+diff --git a/src/server.c b/src/server.c
+index fc6606b6..5f7ddc5c 100644
+--- a/src/server.c
++++ b/src/server.c
+@@ -5905,7 +5905,7 @@ void getKeysSubcommand(client *c) {
+         return;
+     }
+ 
+-    if (!getKeysFromCommand(cmd,c->argv+2,c->argc-2,&result)) {
++    if (getKeysFromCommand(cmd,c->argv+2,c->argc-2,&result) < 0) {
+         addReplyError(c,"Invalid arguments specified for command");
+     } else {
+         addReplyArrayLen(c,result.numkeys);
+diff --git a/src/tracking.c b/src/tracking.c
+index 11e2587e..52c812c5 100644
+--- a/src/tracking.c
++++ b/src/tracking.c
+@@ -224,7 +224,7 @@ void trackingRememberKeys(client *c) {
+ 
+     getKeysResult result = GETKEYS_RESULT_INIT;
+     int numkeys = getKeysFromCommand(c->cmd,c->argv,c->argc,&result);
+-    if (!numkeys) {
++    if (numkeys <= 0) {
+         getKeysFreeResult(&result);
+         return;
+     }
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

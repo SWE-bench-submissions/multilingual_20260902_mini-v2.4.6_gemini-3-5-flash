@@ -1,0 +1,98 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/crates/ruff_linter/src/rules/pyflakes/fixes.rs b/crates/ruff_linter/src/rules/pyflakes/fixes.rs
+index ed8004158..8a00da6c7 100644
+--- a/crates/ruff_linter/src/rules/pyflakes/fixes.rs
++++ b/crates/ruff_linter/src/rules/pyflakes/fixes.rs
+@@ -7,6 +7,7 @@ use ruff_python_semantic::Binding;
+ use ruff_python_trivia::{BackwardsTokenizer, SimpleTokenKind, SimpleTokenizer};
+ use ruff_text_size::Ranged;
+ 
++use libcst_native::{Expression, ParenthesizedNode};
+ use crate::cst::matchers::{match_call_mut, match_dict, transform_expression};
+ use crate::Locator;
+ 
+@@ -43,19 +44,33 @@ pub(super) fn remove_unused_keyword_arguments_from_format_call(
+ ) -> Result<Edit> {
+     let source_code = locator.slice(call);
+     transform_expression(source_code, stylist, |mut expression| {
+-        let call = match_call_mut(&mut expression)?;
+-
+-        // Remove the keyword arguments at the given indexes.
+-        let mut index = 0;
+-        call.args.retain(|arg| {
+-            if arg.keyword.is_none() {
+-                return true;
++        {
++            let call = match_call_mut(&mut expression)?;
++
++            // Remove the keyword arguments at the given indexes.
++            let mut index = 0;
++            call.args.retain(|arg| {
++                if arg.keyword.is_none() {
++                    return true;
++                }
++
++                let is_unused = unused_arguments.contains(&index);
++                index += 1;
++                !is_unused
++            });
++        }
++
++        if let Expression::Call(call_expr) = &expression {
++            if call_expr.args.is_empty() {
++                if let Expression::Attribute(attribute) = &*call_expr.func {
++                    let mut inner_expr = *attribute.value.clone();
++                    if let (Some(left), Some(right)) = (expression.lpar().first(), expression.rpar().first()) {
++                        inner_expr = inner_expr.with_parens(left.clone(), right.clone());
++                    }
++                    return Ok(inner_expr);
++                }
+             }
+-
+-            let is_unused = unused_arguments.contains(&index);
+-            index += 1;
+-            !is_unused
+-        });
++        }
+ 
+         Ok(expression)
+     })
+@@ -71,15 +86,29 @@ pub(crate) fn remove_unused_positional_arguments_from_format_call(
+ ) -> Result<Edit> {
+     let source_code = locator.slice(call);
+     transform_expression(source_code, stylist, |mut expression| {
+-        let call = match_call_mut(&mut expression)?;
+-
+-        // Remove any unused arguments.
+-        let mut index = 0;
+-        call.args.retain(|_| {
+-            let is_unused = unused_arguments.contains(&index);
+-            index += 1;
+-            !is_unused
+-        });
++        {
++            let call = match_call_mut(&mut expression)?;
++
++            // Remove any unused arguments.
++            let mut index = 0;
++            call.args.retain(|_| {
++                let is_unused = unused_arguments.contains(&index);
++                index += 1;
++                !is_unused
++            });
++        }
++
++        if let Expression::Call(call_expr) = &expression {
++            if call_expr.args.is_empty() {
++                if let Expression::Attribute(attribute) = &*call_expr.func {
++                    let mut inner_expr = *attribute.value.clone();
++                    if let (Some(left), Some(right)) = (expression.lpar().first(), expression.rpar().first()) {
++                        inner_expr = inner_expr.with_parens(left.clone(), right.clone());
++                    }
++                    return Ok(inner_expr);
++                }
++            }
++        }
+ 
+         Ok(expression)
+     })

@@ -1,0 +1,67 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/rubocop/cop/style/redundant_parentheses.rb b/lib/rubocop/cop/style/redundant_parentheses.rb
+index ccf0a8030..f4083280c 100644
+--- a/lib/rubocop/cop/style/redundant_parentheses.rb
++++ b/lib/rubocop/cop/style/redundant_parentheses.rb
+@@ -47,9 +47,60 @@ module RuboCop
+             first_arg_begins_with_hash_literal?(node) ||
+             rescue?(node) ||
+             allowed_pin_operator?(node) ||
+-            allowed_expression?(node)
++            allowed_expression?(node) ||
++            parentheses_required_for_block?(node)
+         end
+ 
++        def parentheses_required_for_block?(begin_node)
++          do_end_blocks = begin_node.each_descendant(:block, :numblock).select do |block|
++            block.keywords? && !block.send_node&.lambda_literal?
++          end
++
++          do_end_blocks.any? { |block| block_escapes?(block, begin_node) }
++        end
++
++        def block_escapes?(block, begin_node)
++          current = block
++          while current != begin_node
++            parent = current.parent
++            return false if parent.nil? || !transparent_node?(parent, current)
++
++            current = parent
++          end
++
++          current = begin_node
++          while (parent = current.parent)
++            return true if capturing_unparenthesized_call?(parent)
++            return false unless transparent_node?(parent, current)
++
++            current = parent
++          end
++
++          false
++        end
++        # rubocop:disable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
++
++        def transparent_node?(node, child)
++          node.pair_type? ||
++            (node.hash_type? && !node.braces?) ||
++            node.begin_type? ||
++            node.splat_type? ||
++            node.kwsplat_type? ||
++            ((node.send_type? || node.csend_type?) && node.receiver == child)
++        end
++        # rubocop:enable Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
++        # rubocop:disable Metrics/CyclomaticComplexity
++
++        def capturing_unparenthesized_call?(node)
++          return false unless %i[send csend super yield].include?(node.type)
++          return false if node.parenthesized? || node.arguments.empty?
++          return false if node.respond_to?(:operator_method?) && node.operator_method?
++          return false if node.respond_to?(:assignment_method?) && node.assignment_method?
++
++          true
++        end
++        # rubocop:enable Metrics/CyclomaticComplexity
++
+         def ignore_syntax?(node)
+           return false unless (parent = node.parent)
+ 

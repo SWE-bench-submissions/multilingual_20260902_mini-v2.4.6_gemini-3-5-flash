@@ -1,0 +1,31 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/tree.go b/tree.go
+index 5f35fff..872ff87 100644
+--- a/tree.go
++++ b/tree.go
+@@ -465,7 +465,11 @@ walk: // Outer loop for walking the tree
+ 						}
+ 						// Expand slice within preallocated capacity
+ 						i := len(*value.params)
+-						*value.params = (*value.params)[:i+1]
++						if i < cap(*value.params) {
++							*value.params = (*value.params)[:i+1]
++						} else {
++							*value.params = append(*value.params, Param{})
++						}
+ 						val := path[:end]
+ 						if unescape {
+ 							if v, err := url.QueryUnescape(val); err == nil {
+@@ -511,7 +515,11 @@ walk: // Outer loop for walking the tree
+ 						}
+ 						// Expand slice within preallocated capacity
+ 						i := len(*value.params)
+-						*value.params = (*value.params)[:i+1]
++						if i < cap(*value.params) {
++							*value.params = (*value.params)[:i+1]
++						} else {
++							*value.params = append(*value.params, Param{})
++						}
+ 						val := path
+ 						if unescape {
+ 							if v, err := url.QueryUnescape(path); err == nil {

@@ -1,0 +1,71 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/internal/terraform/marks.go b/internal/terraform/marks.go
+index e57c4745fa..5648b425ba 100644
+--- a/internal/terraform/marks.go
++++ b/internal/terraform/marks.go
+@@ -23,7 +23,42 @@ func filterMarks(val cty.Value, marks []cty.PathValueMarks) []cty.PathValueMarks
+ 			res = append(res, mark)
+ 		}
+ 	}
+-	return res
++	return normalizePathsForSet(val, res)
++}
++
++// normalizePathsForSet takes a value and a slice of PathValueMarks, and if any
++// path step traverses through a Set value, it truncates the path to stop at the
++// Set itself. This matches go-cty and state serialization behavior where Set elements
++// cannot be individually marked/addressed by stable paths.
++func normalizePathsForSet(val cty.Value, marks []cty.PathValueMarks) []cty.PathValueMarks {
++	if val == cty.NilVal || val.IsNull() {
++		return marks
++	}
++	var res []cty.PathValueMarks
++	for _, mark := range marks {
++		newPath := make(cty.Path, 0, len(mark.Path))
++		currentVal := val
++		for _, step := range mark.Path {
++			if currentVal == cty.NilVal || currentVal.IsNull() {
++				break
++			}
++			if currentVal.Type().IsSetType() {
++				// The current value is a Set, so we stop here and don't append any further steps
++				break
++			}
++			newPath = append(newPath, step)
++			var err error
++			currentVal, err = step.Apply(currentVal)
++			if err != nil {
++				break
++			}
++		}
++		res = append(res, cty.PathValueMarks{
++			Path:  newPath,
++			Marks: mark.Marks,
++		})
++	}
++	return dedupePathValueMarks(res)
+ }
+ 
+ // marksEqual compares 2 unordered sets of PathValue marks for equality, with
+diff --git a/internal/terraform/node_resource_abstract_instance.go b/internal/terraform/node_resource_abstract_instance.go
+index 9c4de67276..aa1bc306de 100644
+--- a/internal/terraform/node_resource_abstract_instance.go
++++ b/internal/terraform/node_resource_abstract_instance.go
+@@ -1221,7 +1221,7 @@ func (n *NodeAbstractResourceInstance) plan(
+ 	// is not functionally significant and the prior state can be returned. If a
+ 	// new mark was also discarded from that config change, it needs to be
+ 	// ignored here to prevent an errant update action.
+-	if action == plans.NoOp && !marksEqual(filterMarks(plannedNewVal, unmarkedPaths), priorPaths) {
++	if action == plans.NoOp && !marksEqual(filterMarks(plannedNewVal, unmarkedPaths), filterMarks(priorVal, priorPaths)) {
+ 		action = plans.Update
+ 	}
+ 
+@@ -2437,7 +2437,7 @@ func (n *NodeAbstractResourceInstance) apply(
+ 	// persisted.
+ 	eqV := unmarkedBefore.Equals(unmarkedAfter)
+ 	eq := eqV.IsKnown() && eqV.True()
+-	if change.Action == plans.Update && eq && !marksEqual(beforePaths, afterPaths) {
++	if change.Action == plans.Update && eq && !marksEqual(filterMarks(change.Before, beforePaths), filterMarks(change.After, afterPaths)) {
+ 		// Copy the previous state, changing only the value
+ 		newState := &states.ResourceInstanceObject{
+ 			CreateBeforeDestroy: state.CreateBeforeDestroy,

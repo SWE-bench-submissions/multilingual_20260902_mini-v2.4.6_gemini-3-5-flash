@@ -1,0 +1,18 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/lib/jekyll/commands/doctor.rb b/lib/jekyll/commands/doctor.rb
+index 7e012936..d0265222 100644
+--- a/lib/jekyll/commands/doctor.rb
++++ b/lib/jekyll/commands/doctor.rb
+@@ -131,6 +131,12 @@ module Jekyll
+               dest_path = thing.destination(site.dest)
+               (result[dest_path] ||= []) << thing.path
+             end
++
++            result.each_key do |dest_path|
++              result[dest_path].uniq! do |path|
++                path ? File.expand_path(path, site.source) : ""
++              end
++            end
+           end
+         end
+ 

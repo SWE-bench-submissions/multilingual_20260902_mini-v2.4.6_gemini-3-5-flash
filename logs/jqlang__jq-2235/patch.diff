@@ -1,0 +1,39 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/docs/content/manual/manual.yml b/docs/content/manual/manual.yml
+index b823c41..2f905e3 100644
+--- a/docs/content/manual/manual.yml
++++ b/docs/content/manual/manual.yml
+@@ -201,8 +201,9 @@ sections:
+ 
+       * `--nul-output` / `-0`:
+ 
+-        Like `-r` but jq will print NUL instead of newline after each output.
+-        This can be useful when the values being output can contain newlines.
++        Like the normal output, but jq will print NUL instead of newline after each output.
++        This can be useful when the values being output can contain newlines, or when combined
++        with `-r` to output raw strings terminated by NUL.
+ 
+       * `-f filename` / `--from-file filename`:
+ 
+diff --git a/src/main.c b/src/main.c
+index cabe6ec..84198d3 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -105,7 +105,7 @@ static void die() {
+ 
+ 
+ static int isoptish(const char* text) {
+-  return text[0] == '-' && (text[1] == '-' || isalpha(text[1]));
++  return text[0] == '-' && (text[1] == '-' || isalpha(text[1]) || text[1] == '0');
+ }
+ 
+ static int isoption(const char* text, char shortopt, const char* longopt, size_t *short_opts) {
+@@ -400,7 +400,7 @@ int main(int argc, char* argv[]) {
+         if (!short_opts) continue;
+       }
+       if (isoption(argv[i], '0', "nul-output", &short_opts)) {
+-        options |= RAW_OUTPUT | RAW_NO_LF | RAW_NUL;
++        options |= RAW_NO_LF | RAW_NUL;
+         if (!short_opts) continue;
+       }
+       if (isoption(argv[i], 'b', "binary", &short_opts)) {

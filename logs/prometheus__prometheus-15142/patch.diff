@@ -1,0 +1,52 @@
+diff --git a/tsdb/head_append.go b/tsdb/head_append.go
+index b385758ca..34028bf19 100644
+--- a/tsdb/head_append.go
++++ b/tsdb/head_append.go
+@@ -346,10 +346,14 @@ func (a *headAppender) Append(ref storage.SeriesRef, lset labels.Labels, t int64
+ 	}
+ 
+ 	if value.IsStaleNaN(v) {
++		s.Lock()
++		lastH := s.lastHistogramValue
++		lastFH := s.lastFloatHistogramValue
++		s.Unlock()
+ 		switch {
+-		case s.lastHistogramValue != nil:
++		case lastH != nil:
+ 			return a.AppendHistogram(ref, lset, t, &histogram.Histogram{Sum: v}, nil)
+-		case s.lastFloatHistogramValue != nil:
++		case lastFH != nil:
+ 			return a.AppendHistogram(ref, lset, t, nil, &histogram.FloatHistogram{Sum: v})
+ 		}
+ 	}
+@@ -671,12 +675,14 @@ func (a *headAppender) AppendHistogram(ref storage.SeriesRef, lset labels.Labels
+ 			return 0, err
+ 		}
+ 		if created {
++			s.Lock()
+ 			switch {
+ 			case h != nil:
+ 				s.lastHistogramValue = &histogram.Histogram{}
+ 			case fh != nil:
+ 				s.lastFloatHistogramValue = &histogram.FloatHistogram{}
+ 			}
++			s.Unlock()
+ 			a.series = append(a.series, record.RefSeries{
+ 				Ref:    s.ref,
+ 				Labels: lset,
+@@ -782,12 +788,14 @@ func (a *headAppender) AppendHistogramCTZeroSample(ref storage.SeriesRef, lset l
+ 			return 0, err
+ 		}
+ 		if created {
++			s.Lock()
+ 			switch {
+ 			case h != nil:
+ 				s.lastHistogramValue = &histogram.Histogram{}
+ 			case fh != nil:
+ 				s.lastFloatHistogramValue = &histogram.FloatHistogram{}
+ 			}
++			s.Unlock()
+ 			a.series = append(a.series, record.RefSeries{
+ 				Ref:    s.ref,
+ 				Labels: lset,
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory

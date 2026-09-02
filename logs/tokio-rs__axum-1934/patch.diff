@@ -1,0 +1,65 @@
+/root/.bashrc: line 1: /opt/miniconda3/etc/profile.d/conda.sh: No such file or directory
+diff --git a/axum/src/extract/matched_path.rs b/axum/src/extract/matched_path.rs
+index 57a17be..c8970ef 100644
+--- a/axum/src/extract/matched_path.rs
++++ b/axum/src/extract/matched_path.rs
+@@ -125,11 +125,17 @@ where
+ #[derive(Clone, Debug)]
+ struct MatchedNestedPath(Arc<str>);
+ 
++#[derive(Clone, Copy, Debug)]
++pub(crate) struct IsFallback;
++
+ pub(crate) fn set_matched_path_for_request(
+     id: RouteId,
+     route_id_to_path: &HashMap<RouteId, Arc<str>>,
+     extensions: &mut http::Extensions,
+ ) {
++    if extensions.remove::<IsFallback>().is_some() {
++        return;
++    }
+     let matched_path = if let Some(matched_path) = route_id_to_path.get(&id) {
+         matched_path
+     } else {
+@@ -353,4 +359,19 @@ mod tests {
+         let res = client.get("/foo/bar").send().await;
+         assert_eq!(res.status(), StatusCode::OK);
+     }
++
++    #[crate::test]
++    async fn fallback_service_with_nest_service() {
++        let routes_static = Router::new().nest_service(
++            "/",
++            Router::new().route("/src/main.rs", get(|| async move {})),
++        );
++
++        let app = Router::new().fallback_service(routes_static);
++
++        let client = TestClient::new(app);
++
++        let res = client.get("/src/main.rs").send().await;
++        assert_eq!(res.status(), StatusCode::OK);
++    }
+ }
+diff --git a/axum/src/routing/mod.rs b/axum/src/routing/mod.rs
+index 52d2042..0c15f5b 100644
+--- a/axum/src/routing/mod.rs
++++ b/axum/src/routing/mod.rs
+@@ -307,11 +307,17 @@ where
+                     .map(|SuperFallback(path_router)| path_router.into_inner());
+ 
+                 if let Some(mut super_fallback) = super_fallback {
++                    #[cfg(feature = "matched-path")]
++                    req.extensions_mut().insert(crate::extract::matched_path::IsFallback);
++
+                     return super_fallback
+                         .call_with_state(req, state)
+                         .unwrap_or_else(|_| unreachable!());
+                 }
+ 
++                #[cfg(feature = "matched-path")]
++                req.extensions_mut().insert(crate::extract::matched_path::IsFallback);
++
+                 match self.fallback_router.call_with_state(req, state) {
+                     Ok(future) => future,
+                     Err((_req, _state)) => {
